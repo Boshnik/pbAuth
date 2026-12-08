@@ -10,12 +10,10 @@
  * в момент удаления нужен код компонента на диске, лежит в `*_before.php` и
  * добавляется до файловых резолверов, остальное - после.
  *
- * Среди «before» `migrations_before.php` первый явно, а не по алфавиту: откату
- * нужны миграции и `phinx.php`, и ни один резолвер, который убирает файлы или
- * ссылки компонента, не должен встать раньше него, как бы его ни назвали.
- * `symlinks_before.php` снимает только ссылки рабочего дерева
- * `Extras/pbAuth/…` - установленного каталога он не касается, но и ему место
- * после отката.
+ * Откат миграций на удалении здесь больше не участвует: он в валидаторе
+ * (`_build/validators/uninstall.php`), а валидаторы vehicle отрабатывают
+ * раньше любого его резолвера. Поэтому порядок внутри «before» - просто
+ * алфавит.
  *
  * Файлы на `_` и `.` пропускаются, как и раньше.
  *
@@ -33,10 +31,6 @@ function pbauth_resolver_order(array $files): array
     sort($files, SORT_STRING);
 
     $before = array_values(array_filter($files, static fn (string $file): bool => str_ends_with($file, '_before.php')));
-    usort(
-        $before,
-        static fn (string $a, string $b): int => [$a !== 'migrations_before.php', $a] <=> [$b !== 'migrations_before.php', $b]
-    );
 
     return [
         'before' => $before,

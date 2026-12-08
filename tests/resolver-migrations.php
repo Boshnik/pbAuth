@@ -15,10 +15,11 @@
  * PageBlocks, которая уже стоит на стендах: прогон внутри процесса кончился бы
  * там ошибкой «неизвестный набор».
  *
- * Откат на удалении - `migrations_before.php`: он стоит в пакете до файлового
- * резолвера, пока миграции ещё на диске. `migrations.php` на удалении молчит.
- * Не вышло откатить - WARN, что таблица осталась, и `true`: пакет снимается
- * дальше.
+ * Откат на удалении - валидатор `_build/validators/uninstall.php`: он
+ * проверяет каждый vehicle раньше любого резолвера, пока миграции ещё на
+ * диске. `migrations.php` на удалении молчит. Откат упал - ERROR, что удаление
+ * остановлено, и `false`; откатить нечем - WARN, что таблица осталась, и
+ * `true`. Откатывает валидатор один раз, остальным vehicle отдаёт тот же итог.
  *
  * Резолвер гоняется отдельным процессом (этот же файл с `--child`): что
  * объявит раннер, решает сценарий, а объявленную функцию в том же процессе не
@@ -116,7 +117,7 @@ check('установка: exec() не упомянут', !str_contains($report[
 $report = resolve(['action' => 'upgrade', 'functions' => true, 'sets' => ['pbauth']]);
 check('обновление: те же миграции', steps($report) === ['migrations:pbauth:migrate'], implode(', ', steps($report)));
 
-// Откат - дело migrations_before.php: к этому резолверу на удалении каталога
+// Откат - дело валидатора: к этому резолверу на удалении каталога
 // компонента уже нет. Здесь ни вызова, ни строки в журнале, даже без PageBlocks.
 foreach ([true, false] as $runner) {
     $report = resolve(['action' => 'uninstall', 'functions' => true, 'sets' => ['pbauth'], 'runner' => $runner]);
@@ -158,7 +159,7 @@ $report = resolve(['action' => 'install', 'functions' => true, 'sets' => ['pbaut
 check('файла раннера нет: прежняя ошибка', str_contains($report['log'] ?? '', 'Is PageBlocks installed?'), $report['log'] ?? '');
 check('файла раннера нет: резолвер отдаёт false', ($report['returned'] ?? null) === false);
 
-echo PHP_EOL, '--- Откат на удалении: migrations_before.php ---', PHP_EOL;
+echo PHP_EOL, '--- Откат на удалении: валидатор uninstall.php ---', PHP_EOL;
 
 /** Последняя запись - WARN, что таблица осталась, с командой отката. */
 function leftover(?array $report): bool
@@ -170,33 +171,60 @@ function leftover(?array $report): bool
         && str_contains((string) end($lines), 'rollback --target=0 --configuration=core/components/pbauth/src/phinx.php');
 }
 
-$before = ['resolver' => 'migrations_before', 'action' => 'uninstall', 'functions' => true, 'sets' => ['pbauth']];
+/** Последняя запись - ERROR, что удаление остановлено, с командой отката. */
+function stopped(?array $report): bool
+{
+    $lines = explode("\n", (string) ($report['log'] ?? ''));
 
-$report = resolve($before);
-check('удаление: один откат набора', steps($report) === ['migrations:pbauth:rollback'], implode(', ', steps($report)));
-check('удаление: журнал пишет PageBlocks', ($report['log'] ?? null) === '', (string) ($report['log'] ?? ''));
-check('удаление: резолвер доволен', ($report['returned'] ?? null) === true);
-
-foreach (['install', 'upgrade'] as $action) {
-    $report = resolve(['action' => $action] + $before);
-    check($action . ': _before ничего не делает', steps($report) === [] && ($report['log'] ?? null) === '');
+    return end($report['levels']) === 1
+        && str_contains((string) end($lines), 'удаление остановлено')
+        && str_contains((string) end($lines), 'rollback --target=0 --configuration=core/components/pbauth/src/phinx.php');
 }
 
-$report = resolve(['runner' => false] + $before);
+$validator = ['resolver' => 'validator', 'action' => 'uninstall', 'functions' => true, 'sets' => ['pbauth']];
+
+$report = resolve($validator);
+check('удаление: один откат набора', steps($report) === ['migrations:pbauth:rollback'], implode(', ', steps($report)));
+check('удаление: журнал пишет PageBlocks', ($report['log'] ?? null) === '', (string) ($report['log'] ?? ''));
+check('удаление: валидатор пропускает', ($report['returned'] ?? null) === true);
+
+foreach (['install', 'upgrade'] as $action) {
+    $report = resolve(['action' => $action] + $validator);
+    check(
+        $action . ': валидатор ничего не делает',
+        steps($report) === [] && ($report['log'] ?? null) === '' && ($report['returned'] ?? null) === true
+    );
+}
+
+// xPDO проверяет каждый vehicle: откат один, ответ у всех один.
+foreach ([true, false] as $result) {
+    $report = resolve(['repeat' => 3, 'result' => $result] + $validator);
+    $label = $result ? 'откат прошёл' : 'откат упал';
+    check($label . ': три vehicle - один откат', steps($report) === ['migrations:pbauth:rollback'], implode(', ', steps($report)));
+    check($label . ': у всех vehicle один ответ', ($report['all'] ?? null) === [$result, $result, $result], json_encode($report['all'] ?? null));
+}
+
+$report = resolve(['result' => false] + $validator);
+check('откат упал: ERROR, что удаление остановлено', stopped($report), (string) ($report['log'] ?? ''));
+check('откат упал: валидатор не пропускает', ($report['returned'] ?? null) === false);
+
+$report = resolve(['runner' => false] + $validator);
 check('PageBlocks снят: WARN про таблицу', leftover($report), (string) ($report['log'] ?? ''));
 check('PageBlocks снят: удаление идёт дальше', ($report['returned'] ?? null) === true);
 
-$report = resolve(['result' => false] + $before);
-check('откат упал: WARN про таблицу', leftover($report), (string) ($report['log'] ?? ''));
-check('откат упал: удаление идёт дальше', ($report['returned'] ?? null) === true);
-
-$report = resolve(['sets' => ['pageblocks']] + $before, true);
+$report = resolve(['sets' => ['pageblocks']] + $validator, true);
 check('набор неизвестен: PageBlocks не вызван', steps($report) === []);
 check('набор неизвестен: exec() назван', str_contains($report['log'] ?? '', 'exec() отключена'));
-check('набор неизвестен: WARN про таблицу и true', leftover($report) && ($report['returned'] ?? null) === true);
+check('exec() отключён: WARN про таблицу и true', leftover($report) && ($report['returned'] ?? null) === true);
+
+// exec() разрешён, но phinx на стенде нет - команда падает с ненулевым кодом.
+$report = resolve(['sets' => ['pageblocks']] + $validator);
+check('exec() упал: PageBlocks не вызван', steps($report) === []);
+check('exec() упал: код выхода в журнале', str_contains($report['log'] ?? '', 'Phinx rollback завершился с кодом'), (string) ($report['log'] ?? ''));
+check('exec() упал: удаление остановлено', stopped($report) && ($report['returned'] ?? null) === false, (string) ($report['log'] ?? ''));
 
 // Без каталога миграций PageBlocks пропустил бы набор молча.
-$report = resolve(['pbauth' => false] + $before);
+$report = resolve(['pbauth' => false] + $validator);
 check('миграций на диске нет: PageBlocks не вызван', steps($report) === []);
 check('миграций на диске нет: WARN про таблицу', leftover($report), (string) ($report['log'] ?? ''));
 
@@ -209,7 +237,8 @@ exit($fail === 0 ? 0 : 1);
 /**
  * Дочерний процесс: собрать стенд, объявить дубли MODX, прогнать резолвер.
  *
- * Сценарий: resolver (migrations|migrations_before, по умолчанию первый),
+ * Сценарий: resolver (migrations|validator, по умолчанию первый), repeat -
+ * сколько раз подключить файл подряд (так xPDO проверяет vehicle за vehicle),
  * action (install|upgrade|uninstall), functions - объявляет ли
  * раннер `pageblocks_run_migrations()`, sets - что знает
  * `PendingMigrations::sets()`, result - ответ заглушки, runner - есть ли файл
@@ -285,16 +314,25 @@ PHP;
     $transport = new xPDOTransport(new modX());
     $options = [xPDOTransport::PACKAGE_ACTION => $actions[$scenario['action'] ?? 'install']];
 
+    $files = [
+        'migrations' => __DIR__ . '/../_build/resolvers/migrations.php',
+        'validator'  => __DIR__ . '/../_build/validators/uninstall.php',
+    ];
     $resolver = (string) ($scenario['resolver'] ?? 'migrations');
-    if (!in_array($resolver, ['migrations', 'migrations_before'], true)) {
+    if (!isset($files[$resolver])) {
         fwrite(STDERR, "Неизвестный резолвер: {$resolver}\n");
         exit(1);
     }
 
-    $returned = require __DIR__ . '/../_build/resolvers/' . $resolver . '.php';
+    $all = [];
+    for ($i = 0, $n = max(1, (int) ($scenario['repeat'] ?? 1)); $i < $n; $i++) {
+        $all[] = require $files[$resolver];
+    }
+    $returned = end($all);
 
     echo json_encode([
         'returned' => $returned,
+        'all'      => $all,
         'calls'    => $GLOBALS['pbaCalls'],
         'log'      => implode("\n", array_column($transport->xpdo->logged, 'message')),
         'levels'   => array_column($transport->xpdo->logged, 'level'),

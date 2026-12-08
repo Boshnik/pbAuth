@@ -26,6 +26,8 @@
    `exec()` is no longer required; it stays as the fallback for an older PageBlocks
  - uninstall drops `pba_social_accounts` before the component files are removed
    — the rollback used to run after them and never happened
+ - a failed rollback stops the uninstall before anything is removed: the package
+   stays installed and the log names the manual rollback command
 
 ### Upgrading
  - the upgrade now replaces the form chunks and page templates in

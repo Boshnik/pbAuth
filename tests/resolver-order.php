@@ -1,12 +1,13 @@
 <?php
 /**
- * Откат миграций на удалении встаёт в пакет раньше всего, что убирает файлы.
+ * Резолверы `*_before.php` встают в пакет раньше файловых, остальные - после.
  *
  * Резолверы vehicle исполняются в порядке добавления, а файловый на удалении
- * сносит core/components/pbauth. `migrations_before.php` поэтому обязан
- * оказаться до файловых резолверов и первым среди `*_before.php` - не по
- * алфавиту, а явно: резолвер, который убирает ссылки или файлы компонента,
- * под любым именем не должен успеть раньше отката.
+ * сносит core/components/pbauth. Что должно успеть раньше, называется
+ * `*_before.php`. Откат миграций в этом порядке больше не участвует: он в
+ * валидаторе удаления, который идёт раньше любого резолвера (сторож -
+ * `tests/build-validators.php`), и резолвера `migrations_before.php` в
+ * поставке быть не должно.
  *
  * Порядок строит `pbauth_resolver_order()` из `_build/resolver_order.php`:
  * build.php при подключении сразу собирает пакет и без MODX не грузится,
@@ -35,7 +36,7 @@ require __DIR__ . '/../_build/resolver_order.php';
 
 $order = pbauth_resolver_order((array) scandir(__DIR__ . '/../_build/resolvers'));
 
-check('поставка: откат первым', ($order['before'][0] ?? null) === 'migrations_before.php', json_encode($order));
+check('поставка: резолвера отката нет', !in_array('migrations_before.php', $order['before'], true), json_encode($order));
 check('поставка: symlinks_before до файловых', in_array('symlinks_before.php', $order['before'], true));
 check('поставка: migrations после файловых', in_array('migrations.php', $order['after'], true));
 check(
@@ -53,8 +54,8 @@ $order = pbauth_resolver_order([
 ]);
 
 check(
-    'откат первый при любом алфавите',
-    $order['before'] === ['migrations_before.php', 'a_before.php', 'files_before.php', 'symlinks_before.php'],
+    '«before» по алфавиту',
+    $order['before'] === ['a_before.php', 'files_before.php', 'migrations_before.php', 'symlinks_before.php'],
     json_encode($order['before'])
 );
 check('остальные по алфавиту', $order['after'] === ['files.php', 'migrations.php'], json_encode($order['after']));

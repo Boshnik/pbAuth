@@ -33,6 +33,7 @@ class pbAuthPackage
             'build' => $root . '_build/',
             'elements' => $root . '_build/elements/',
             'resolvers' => $root . '_build/resolvers/',
+            'validators' => $root . '_build/validators/',
             'log_level' => modX::LOG_LEVEL_INFO,
             'log_target' => XPDO_CLI_MODE ? 'ECHO' : 'HTML',
         ], $config);
@@ -48,7 +49,16 @@ class pbAuthPackage
     {
         $this->builder = $this->modx->getService('transport.modPackageBuilder');
         $this->builder->createPackage($this->config['name_lower'], $this->config['version'], $this->config['release']);
-        $this->builder->registerNamespace($this->config['name_lower'], false, true, '{core_path}components/' . $this->config['name_lower'] . '/');
+        $this->builder->registerNamespace($this->config['name_lower'], false, false, '{core_path}components/' . $this->config['name_lower'] . '/');
+        // Vehicle пространства имён - свой, а не registerNamespace(): тому не
+        // повесить валидатор удаления (put()).
+        $this->put($this->builder->createVehicle($this->builder->{'namespace'}, [
+            xPDOTransport::UNIQUE_KEY => 'name',
+            xPDOTransport::PRESERVE_KEYS => true,
+            xPDOTransport::UPDATE_OBJECT => true,
+            xPDOTransport::RESOLVE_FILES => true,
+            xPDOTransport::RESOLVE_PHP => true,
+        ]));
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Created Transport Package and Namespace.');
 
         $this->category = $this->modx->newObject(modCategory::class);
@@ -84,8 +94,7 @@ class pbAuthPackage
                 'key' => $this->config['name_lower'] . '_' . $name,
                 'namespace' => $this->config['name_lower'],
             ], $data), '', true, true);
-            $vehicle = $this->builder->createVehicle($setting, $attributes);
-            $this->builder->putVehicle($vehicle);
+            $this->put($this->builder->createVehicle($setting, $attributes));
         }
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($settings) . ' System Settings');
     }
@@ -146,6 +155,26 @@ class pbAuthPackage
 
         $this->category->addMany($objects);
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Packaged in ' . count($objects) . ' Plugins');
+    }
+
+    /**
+     * Положить vehicle в пакет с валидатором удаления.
+     *
+     * Валидатор откатывает миграции pbAuth до того, как с vehicle что-либо
+     * снято, и при неудачном откате не пропускает ни один: xPDO снимает vehicle
+     * в обратном порядке и каждый сперва проверяет. Висит на каждом, а не на
+     * одном: проверку не прошедший vehicle остаётся, прошедший снимается, и
+     * только так неудачный откат держит пакет целым. Откатывает валидатор один
+     * раз за удаление, итог помнит по подписи пакета. Сам откат и почему не
+     * резолвером - в `_build/validators/uninstall.php`.
+     */
+    protected function put($vehicle): void
+    {
+        $vehicle->validate('php', [
+            'source' => $this->config['validators'] . 'uninstall.php',
+            'silent_fail' => true,
+        ]);
+        $this->builder->putVehicle($vehicle);
     }
 
     protected function getFileContent(string $filename): string
@@ -246,8 +275,9 @@ class pbAuthPackage
         // Create main vehicle
         $vehicle = $this->builder->createVehicle($this->category, $this->category_attributes);
 
-        // Какие резолверы идут до файловых, а какие после, и почему откат
-        // миграций первый, - в resolver_order.php.
+        // Какие резолверы идут до файловых, а какие после, - в
+        // resolver_order.php. Откат миграций на удалении - не резолвер, а
+        // валидатор (put()): он идёт раньше всех резолверов vehicle.
         $order = pbauth_resolver_order((array) scandir($this->config['resolvers']));
 
         foreach ($order['before'] as $resolver) {
@@ -273,7 +303,7 @@ class pbAuthPackage
             }
         }
 
-        $this->builder->putVehicle($vehicle);
+        $this->put($vehicle);
 
         $this->modx->log(modX::LOG_LEVEL_INFO, 'Adding documentation...');
 
