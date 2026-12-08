@@ -1,5 +1,47 @@
 <?php
 
+/**
+ * Конфиг Phinx для консоли: `php core/components/pageblocks/vendor/bin/phinx
+ * migrate -c core/components/pbauth/src/phinx.php`.
+ *
+ * Установка пакета этим файлом не пользуется, если PageBlocks умеет прогон
+ * внутри процесса: резолвер зовёт `pageblocks_run_migrations()` с набором
+ * `pbauth`. Файл нужен консоли и запасному пути резолвера через `exec()`.
+ *
+ * MODX и подключение к базе даёт PageBlocks (`console-modx.php`,
+ * `ConnectionConfig`): хост, порт и сокет берутся у MODX, а не вшитым
+ * стандартным портом, и `config.core.php` не обязан лежать на фиксированной
+ * высоте над файлом. Каталог core - `dirname(__DIR__, 3)`: файл лежит в
+ * core/components/pbauth/src, где бы ни стоял сам core.
+ *
+ * Журнал свой, `<префикс>pba_migrations`: версии pbAuth двигаются независимо
+ * от PageBlocks. Префикс к нему приклеивает `PhinxConfig::build()`, как раньше
+ * приклеивал этот файл, - имя таблицы то же.
+ */
+
+$coreDir = dirname(__DIR__, 3);
+$pageblocksSrc = $coreDir . '/components/pageblocks/src/';
+$paths = [
+    'migrations' => '%%PHINX_CONFIG_DIR%%/Database/migrations',
+    'seeds'      => '%%PHINX_CONFIG_DIR%%/Database/seeds',
+];
+
+if (is_readable($pageblocksSrc . 'Database/console-modx.php') && is_readable($pageblocksSrc . 'Database/PhinxConfig.php')) {
+    require_once $pageblocksSrc . 'Database/console-modx.php';
+
+    $modx = pageblocks_console_modx($coreDir);
+
+    require_once $coreDir . '/components/pageblocks/vendor/autoload.php';
+
+    return \Boshnik\PageBlocks\Database\PhinxConfig::build(
+        \Boshnik\PageBlocks\Database\ConnectionConfig::fromModx($modx),
+        $paths,
+        'pba_migrations'
+    );
+}
+
+// PageBlocks без `console-modx.php` и `PhinxConfig` - прежняя сборка конфига.
+
 $configPath = dirname(__DIR__, 4) . '/config.core.php';
 // Не `die()`: со строкой он завершает процесс с кодом 0, и резолвер установки,
 // который смотрит на код выхода, принял бы это за успешный прогон миграций.
@@ -30,12 +72,8 @@ $database = [
 ];
 
 return [
-    'paths' => [
-        'migrations' => '%%PHINX_CONFIG_DIR%%/Database/migrations',
-        'seeds' => '%%PHINX_CONFIG_DIR%%/Database/seeds',
-    ],
+    'paths' => $paths,
     'environments' => [
-        // Own migration log: pbAuth versions move independently of PageBlocks.
         'default_migration_table' => $config['table_prefix'] . 'pba_migrations',
         'default_environment' => $environment,
         'development' => $database,

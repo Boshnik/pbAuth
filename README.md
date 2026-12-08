@@ -40,9 +40,11 @@ Then add one of the shipped chunks to your site header —
 `{include 'file:auth/chunks/auth_modal.tpl'}` for modal windows. Both know
 whether the visitor is signed in.
 
-The social sign-in migration (`pba_social_accounts`) runs at install. Where
-`exec()` is disabled on the host, the resolver says so in the log and the
-migration has to be applied by hand.
+The social sign-in migration (`pba_social_accounts`) runs at install, inside the
+installer's PHP process through PageBlocks — `exec()` is not needed. With an
+older PageBlocks that cannot do that, the installer falls back to running
+`phinx` through `exec()`; where `exec()` is disabled as well, the log names the
+command to apply the migration by hand.
 
 ### Configuration
 
