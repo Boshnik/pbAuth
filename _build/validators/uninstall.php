@@ -66,7 +66,51 @@ $stopped = static function () use ($modx, $manual): bool {
     return false;
 };
 
-$rollback = static function () use ($modx, $componentPath, $runnerFile, $autoload, $phinxConfig, $leftover, $stopped): bool {
+/**
+ * Журнал Phinx `<префикс>pba_migrations` после полного отката пуст, но сам
+ * Phinx его не удаляет - таблица осталась бы в базе единственным следом
+ * снятого пакета. Удаляется, только если строк в ней нет: строка значит, что
+ * какая-то миграция числится применённой, и журнал ещё нужен, чтобы её
+ * откатить. Не вышло удалить - WARN, но удаление пакета идёт дальше: схема уже
+ * откачена, пустая таблица ничему не мешает.
+ */
+$dropJournal = static function () use ($modx): void {
+    $table = (string) $modx->getOption('table_prefix', null, '') . 'pba_migrations';
+
+    try {
+        $found = $modx->query(
+            'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '
+            . $modx->quote($table)
+        );
+        if (!$found || (int) $found->fetchColumn() === 0) {
+            return;
+        }
+
+        $rows = $modx->query('SELECT COUNT(*) FROM ' . $modx->escape($table));
+        if (!$rows) {
+            throw new \RuntimeException('SELECT COUNT(*) не выполнен');
+        }
+        if ((int) $rows->fetchColumn() > 0) {
+            return;
+        }
+
+        if ($modx->exec('DROP TABLE ' . $modx->escape($table)) === false) {
+            throw new \RuntimeException('DROP TABLE не выполнен');
+        }
+    } catch (\Throwable $e) {
+        $modx->log(
+            modX::LOG_LEVEL_WARN,
+            '[pbAuth] Пустой журнал миграций `' . $table . '` не удалён (' . $e->getMessage() . '). Схема откачена, '
+            . 'таблицу можно удалить вручную.'
+        );
+
+        return;
+    }
+
+    $modx->log(modX::LOG_LEVEL_INFO, '[pbAuth] Пустой журнал миграций `' . $table . '` удалён.');
+};
+
+$rollback = static function () use ($modx, $componentPath, $runnerFile, $autoload, $phinxConfig, $leftover, $stopped, $dropJournal): bool {
     // Без каталога миграций PageBlocks пропустил бы набор молча: «применять нечего».
     if (!is_dir(MODX_CORE_PATH . 'components/pbauth/src/Database/migrations')) {
         return $leftover('Миграций pbAuth на диске нет, откатывать нечего.');
@@ -91,7 +135,12 @@ $rollback = static function () use ($modx, $componentPath, $runnerFile, $autoloa
 
     if ($setKnown) {
         // Причину провала PageBlocks уже записал ERROR - здесь только остановка.
-        return pageblocks_run_migrations($modx, 'pbauth', 'rollback') ? true : $stopped();
+        if (!pageblocks_run_migrations($modx, 'pbauth', 'rollback')) {
+            return $stopped();
+        }
+        $dropJournal();
+
+        return true;
     }
 
     $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
@@ -117,6 +166,7 @@ $rollback = static function () use ($modx, $componentPath, $runnerFile, $autoloa
     }
 
     $modx->log(modX::LOG_LEVEL_INFO, '[pbAuth] Phinx rollback: ' . $output);
+    $dropJournal();
 
     return true;
 };

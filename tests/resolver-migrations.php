@@ -228,6 +228,46 @@ $report = resolve(['pbauth' => false] + $validator);
 check('миграций на диске нет: PageBlocks не вызван', steps($report) === []);
 check('миграций на диске нет: WARN про таблицу', leftover($report), (string) ($report['log'] ?? ''));
 
+echo PHP_EOL, '--- Пустой журнал pba_migrations после отката ---', PHP_EOL;
+
+/** Был ли DROP TABLE журнала. */
+function dropped(?array $report): bool
+{
+    return in_array('DROP TABLE `modx_pba_migrations`', (array) ($report['sql'] ?? []), true);
+}
+
+$report = resolve(['journal' => ['exists' => true, 'rows' => 0]] + $validator);
+check('журнал пуст: удалён', dropped($report), json_encode($report['sql'] ?? null, JSON_UNESCAPED_UNICODE));
+check('журнал пуст: INFO об удалении', str_contains($report['log'] ?? '', 'журнал миграций `modx_pba_migrations` удалён'), (string) ($report['log'] ?? ''));
+check('журнал пуст: валидатор пропускает', ($report['returned'] ?? null) === true);
+
+$report = resolve(['journal' => ['exists' => true, 'rows' => 1]] + $validator);
+check('в журнале строки: не тронут', !dropped($report) && ($report['log'] ?? null) === '', (string) ($report['log'] ?? ''));
+
+$report = resolve(['journal' => ['exists' => false]] + $validator);
+check('журнала нет: ни DROP, ни записи', !dropped($report) && ($report['log'] ?? null) === '', (string) ($report['log'] ?? ''));
+
+$report = resolve(['journal' => ['exists' => true, 'rows' => 0, 'drop' => false]] + $validator);
+check(
+    'DROP не прошёл: WARN',
+    end($report['levels']) === 2 && str_contains($report['log'] ?? '', 'не удалён'),
+    (string) ($report['log'] ?? '')
+);
+check('DROP не прошёл: удаление идёт дальше', ($report['returned'] ?? null) === true);
+
+$report = resolve(['journal' => ['exists' => true, 'rows' => 0], 'repeat' => 3] + $validator);
+check('три vehicle: журнал удалён один раз', count(array_keys((array) ($report['sql'] ?? []), 'DROP TABLE `modx_pba_migrations`')) === 1);
+
+$report = resolve(['journal' => ['exists' => true, 'rows' => 0], 'sets' => ['pageblocks'], 'phinx' => 0] + $validator);
+check('откат через exec(): журнал удалён', dropped($report), (string) ($report['log'] ?? ''));
+check('откат через exec(): валидатор пропускает', ($report['returned'] ?? null) === true);
+
+$report = resolve(['journal' => ['exists' => true, 'rows' => 0], 'result' => false] + $validator);
+check('откат упал: журнал не тронут', ($report['sql'] ?? null) === [], json_encode($report['sql'] ?? null));
+
+$report = resolve(['journal' => ['exists' => true, 'rows' => 0], 'runner' => false] + $validator);
+check('PageBlocks снят: журнал не тронут', ($report['sql'] ?? null) === [], json_encode($report['sql'] ?? null));
+
 echo PHP_EOL, $fail === 0
     ? 'Все проверки прошли'
     : "Провалов: {$fail}", PHP_EOL;
@@ -242,7 +282,9 @@ exit($fail === 0 ? 0 : 1);
  * action (install|upgrade|uninstall), functions - объявляет ли
  * раннер `pageblocks_run_migrations()`, sets - что знает
  * `PendingMigrations::sets()`, result - ответ заглушки, runner - есть ли файл
- * раннера, pbauth - есть ли каталог миграций pbAuth.
+ * раннера, pbauth - есть ли каталог миграций pbAuth, journal - журнал Phinx в
+ * базе: exists, rows, drop (удаётся ли DROP TABLE), phinx - код выхода
+ * поддельного `vendor/bin/phinx` (без ключа файла нет).
  */
 function pbaMigrationsChild(string $stand, array $scenario): void
 {
@@ -250,7 +292,10 @@ function pbaMigrationsChild(string $stand, array $scenario): void
 
     $pageblocks = MODX_CORE_PATH . 'components/pageblocks/';
     mkdir($pageblocks . 'src/Database', 0777, true);
-    mkdir($pageblocks . 'vendor', 0777, true);
+    mkdir($pageblocks . 'vendor/bin', 0777, true);
+    if (isset($scenario['phinx'])) {
+        file_put_contents($pageblocks . 'vendor/bin/phinx', "<?php\necho 'All Done.';\nexit(" . (int) $scenario['phinx'] . ");\n");
+    }
     if ($scenario['pbauth'] ?? true) {
         mkdir(MODX_CORE_PATH . 'components/pbauth/src/Database/migrations', 0777, true);
     }
@@ -287,10 +332,54 @@ PHP;
             public const LOG_LEVEL_INFO = 3;
 
             public array $logged = [];
+            public array $sql = [];
 
             public function log($level, $message): void
             {
                 $this->logged[] = ['level' => (int) $level, 'message' => (string) $message];
+            }
+
+            public function getOption($key, $options = null, $default = null)
+            {
+                return $key === 'table_prefix' ? 'modx_' : $default;
+            }
+
+            public function quote($value): string
+            {
+                return "'" . str_replace("'", "''", (string) $value) . "'";
+            }
+
+            public function escape($value): string
+            {
+                return '`' . trim((string) $value, '`') . '`';
+            }
+
+            /** Журнал Phinx по сценарию: есть ли таблица, сколько в ней строк. */
+            public function query($sql)
+            {
+                $this->sql[] = $sql;
+                $journal = $GLOBALS['pbaJournal'];
+                $value = str_contains($sql, 'information_schema')
+                    ? (int) ($journal['exists'] && str_contains($sql, "'modx_pba_migrations'"))
+                    : (int) $journal['rows'];
+
+                return new class ($value) {
+                    public function __construct(private int $value)
+                    {
+                    }
+
+                    public function fetchColumn()
+                    {
+                        return $this->value;
+                    }
+                };
+            }
+
+            public function exec($sql)
+            {
+                $this->sql[] = $sql;
+
+                return $GLOBALS['pbaJournal']['drop'] ? 0 : false;
             }
         }
 
@@ -309,6 +398,7 @@ PHP;
 
     $GLOBALS['pbaCalls'] = [];
     $GLOBALS['pbaResult'] = (bool) ($scenario['result'] ?? true);
+    $GLOBALS['pbaJournal'] = ((array) ($scenario['journal'] ?? [])) + ['exists' => false, 'rows' => 0, 'drop' => true];
 
     $actions = ['install' => 0, 'upgrade' => 1, 'uninstall' => 2];
     $transport = new xPDOTransport(new modX());
@@ -336,5 +426,6 @@ PHP;
         'calls'    => $GLOBALS['pbaCalls'],
         'log'      => implode("\n", array_column($transport->xpdo->logged, 'message')),
         'levels'   => array_column($transport->xpdo->logged, 'level'),
+        'sql'      => $transport->xpdo->sql,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 }

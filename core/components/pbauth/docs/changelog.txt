@@ -28,6 +28,7 @@
    — the rollback used to run after them and never happened
  - a failed rollback stops the uninstall before anything is removed: the package
    stays installed and the log names the manual rollback command
+ - after the rollback the empty `pba_migrations` journal is dropped as well
 
 ### Upgrading
  - the upgrade now replaces the form chunks and page templates in
