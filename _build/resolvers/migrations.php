@@ -10,6 +10,14 @@ if (!$transport->xpdo) {
 $modx =& $transport->xpdo;
 $action = $options[xPDOTransport::PACKAGE_ACTION];
 
+// Откат на удалении - в `migrations_before.php`: этот резолвер стоит в пакете
+// после файлового, и к удалению здесь каталога компонента с миграциями уже
+// нет. Проверки ниже на удалении тоже не нужны - нет PageBlocks, и `_before`
+// уже сказал об этом, второе сообщение об одном и том же журналу ни к чему.
+if ($action === xPDOTransport::ACTION_UNINSTALL) {
+    return true;
+}
+
 /**
  * Миграции прогоняет PageBlocks: своего vendor с Phinx у pbAuth нет.
  *
@@ -118,48 +126,25 @@ $phinxManual = static function (string $arguments): string {
         . ' --configuration=core/components/pbauth/src/phinx.php --environment=production';
 };
 
-$migrate = static function (string $phinxAction) use ($modx, $inprocess, $runPhinx, $phinxManual, $phpBin, $phinxBin, $phinxConfig): bool {
+$migrate = static function () use ($modx, $inprocess, $runPhinx, $phinxManual, $phpBin, $phinxBin, $phinxConfig): bool {
     if ($inprocess) {
-        return pageblocks_run_migrations($modx, 'pbauth', $phinxAction);
+        return pageblocks_run_migrations($modx, 'pbauth', 'migrate');
     }
 
-    $arguments = $phinxAction === 'rollback' ? 'rollback --target=0' : 'migrate';
     $command = sprintf(
-        '%s %s %s --configuration=%s --environment=production',
+        '%s %s migrate --configuration=%s --environment=production',
         escapeshellarg($phpBin),
         escapeshellarg($phinxBin),
-        $arguments,
         escapeshellarg($phinxConfig)
     );
 
-    return $runPhinx('Phinx ' . $phinxAction, $command, $phinxManual($arguments));
+    return $runPhinx('Phinx migrate', $command, $phinxManual('migrate'));
 };
 
 switch ($action) {
     case xPDOTransport::ACTION_INSTALL:
     case xPDOTransport::ACTION_UPGRADE:
-        if (!$migrate('migrate')) {
-            return false;
-        }
-        break;
-
-    case xPDOTransport::ACTION_UNINSTALL:
-        // Файловый резолвер стоит в пакете раньше этого и на удалении уже
-        // снёс core/components/pbauth вместе с миграциями и phinx.php. Прогон
-        // внутри процесса такой набор пропускает молча («применять нечего»),
-        // `exec()` падает на ненайденном конфиге - и в обоих случаях таблица
-        // привязок соцсетей остаётся в базе. Называем это прямо и с командой.
-        if (!is_dir(MODX_CORE_PATH . 'components/pbauth/src/Database/migrations')) {
-            $modx->log(
-                modX::LOG_LEVEL_WARN,
-                '[pbAuth] Файлы компонента уже удалены, откатывать миграции нечем: таблица привязок соцсетей '
-                . 'осталась в базе. Чтобы её удалить, верните файлы компонента и выполните из корня сайта: '
-                . $phinxManual('rollback --target=0')
-            );
-            break;
-        }
-
-        if (!$migrate('rollback')) {
+        if (!$migrate()) {
             return false;
         }
         break;

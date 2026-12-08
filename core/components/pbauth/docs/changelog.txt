@@ -22,6 +22,10 @@
  - the installer log carried a `PHP warning: Undefined array key "Revolution"`
    line — the assignment behind it never did anything on MODX 3
  - the linked-networks list is assembled once, and a test checks the assembly
+ - migrations run inside the installer's PHP process through PageBlocks, so
+   `exec()` is no longer required; it stays as the fallback for an older PageBlocks
+ - uninstall drops `pba_social_accounts` before the component files are removed
+   — the rollback used to run after them and never happened
 
 ### Upgrading
  - the upgrade now replaces the form chunks and page templates in

@@ -1,6 +1,8 @@
 <?php
 header('Content-Type: text/html; charset=utf-8');
 
+require_once __DIR__ . '/resolver_order.php';
+
 set_time_limit(0);
 
 class pbAuthPackage
@@ -244,10 +246,14 @@ class pbAuthPackage
         // Create main vehicle
         $vehicle = $this->builder->createVehicle($this->category, $this->category_attributes);
 
-        $preResolver = $this->config['resolvers'] . 'symlinks_before.php';
-        if (file_exists($preResolver)) {
-            $vehicle->resolve('php', ['source' => $preResolver]);
-            $this->modx->log(modX::LOG_LEVEL_INFO, 'Added pre-resolver: symlinks_before');
+        // Какие резолверы идут до файловых, а какие после, и почему откат
+        // миграций первый, - в resolver_order.php.
+        $order = pbauth_resolver_order((array) scandir($this->config['resolvers']));
+
+        foreach ($order['before'] as $resolver) {
+            if ($vehicle->resolve('php', ['source' => $this->config['resolvers'] . $resolver])) {
+                $this->modx->log(modX::LOG_LEVEL_INFO, 'Added pre-resolver: ' . preg_replace('#\.php$#', '', $resolver));
+            }
         }
 
         // Files resolvers
@@ -261,10 +267,7 @@ class pbAuthPackage
         ]);
 
         // Add resolvers into vehicle
-        $resolvers = scandir($this->config['resolvers']);
-        foreach ($resolvers as $resolver) {
-            if (in_array($resolver[0], ['_', '.'])) continue;
-            if ($resolver === 'symlinks_before.php') continue;
+        foreach ($order['after'] as $resolver) {
             if ($vehicle->resolve('php', ['source' => $this->config['resolvers'] . $resolver])) {
                 $this->modx->log(modX::LOG_LEVEL_INFO, 'Added resolver: ' . preg_replace('#\.php$#', '', $resolver));
             }

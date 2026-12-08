@@ -1,6 +1,6 @@
 <?php
 /**
- * Резолвер миграций гонит Phinx внутри процесса, а на старом PageBlocks -
+ * Резолверы миграций гонят Phinx внутри процесса, а на старом PageBlocks -
  * прежним `exec()`.
  *
  * Было так: `_build/resolvers/migrations.php` собирал командную строку и звал
@@ -14,6 +14,11 @@
  * `pbauth` нет в `PendingMigrations::sets()`. Второй - промежуточная сборка
  * PageBlocks, которая уже стоит на стендах: прогон внутри процесса кончился бы
  * там ошибкой «неизвестный набор».
+ *
+ * Откат на удалении - `migrations_before.php`: он стоит в пакете до файлового
+ * резолвера, пока миграции ещё на диске. `migrations.php` на удалении молчит.
+ * Не вышло откатить - WARN, что таблица осталась, и `true`: пакет снимается
+ * дальше.
  *
  * Резолвер гоняется отдельным процессом (этот же файл с `--child`): что
  * объявит раннер, решает сценарий, а объявленную функцию в том же процессе не
@@ -111,9 +116,15 @@ check('установка: exec() не упомянут', !str_contains($report[
 $report = resolve(['action' => 'upgrade', 'functions' => true, 'sets' => ['pbauth']]);
 check('обновление: те же миграции', steps($report) === ['migrations:pbauth:migrate'], implode(', ', steps($report)));
 
-$report = resolve(['action' => 'uninstall', 'functions' => true, 'sets' => ['pbauth']]);
-check('удаление: откат набора', steps($report) === ['migrations:pbauth:rollback'], implode(', ', steps($report)));
-check('удаление: резолвер доволен', ($report['returned'] ?? null) === true);
+// Откат - дело migrations_before.php: к этому резолверу на удалении каталога
+// компонента уже нет. Здесь ни вызова, ни строки в журнале, даже без PageBlocks.
+foreach ([true, false] as $runner) {
+    $report = resolve(['action' => 'uninstall', 'functions' => true, 'sets' => ['pbauth'], 'runner' => $runner]);
+    $label = $runner ? '' : ' без PageBlocks';
+    check('удаление' . $label . ': migrations.php не откатывает', steps($report) === [], implode(', ', steps($report)));
+    check('удаление' . $label . ': migrations.php молчит', ($report['log'] ?? null) === '', (string) ($report['log'] ?? ''));
+    check('удаление' . $label . ': резолвер доволен', ($report['returned'] ?? null) === true);
+}
 
 $report = resolve(['action' => 'install', 'functions' => true, 'sets' => ['pbauth'], 'result' => false]);
 check('провал миграций: резолвер отдаёт false', ($report['returned'] ?? null) === false);
@@ -134,12 +145,11 @@ check(
     str_contains($report['log'] ?? '', 'phinx migrate --configuration=core/components/pbauth/src/phinx.php')
 );
 
-$report = resolve(['action' => 'uninstall', 'functions' => false, 'sets' => []], true);
+$report = resolve(['action' => 'install', 'functions' => false, 'sets' => []], true);
 check('функции нет: PageBlocks не вызван', steps($report) === []);
 check(
-    'функции нет: откат ушёл в exec()',
-    str_contains($report['log'] ?? '', '[pbAuth] Phinx rollback: функция exec() отключена')
-    && str_contains($report['log'] ?? '', 'rollback --target=0'),
+    'функции нет: миграции ушли в exec()',
+    str_contains($report['log'] ?? '', '[pbAuth] Phinx migrate: функция exec() отключена'),
     $report['log'] ?? ''
 );
 check('функции нет: резолвер отдаёт false', ($report['returned'] ?? null) === false);
@@ -148,14 +158,47 @@ $report = resolve(['action' => 'install', 'functions' => true, 'sets' => ['pbaut
 check('файла раннера нет: прежняя ошибка', str_contains($report['log'] ?? '', 'Is PageBlocks installed?'), $report['log'] ?? '');
 check('файла раннера нет: резолвер отдаёт false', ($report['returned'] ?? null) === false);
 
-echo PHP_EOL, '--- Удаление после файлового резолвера ---', PHP_EOL;
+echo PHP_EOL, '--- Откат на удалении: migrations_before.php ---', PHP_EOL;
 
-// Файловый резолвер на удалении отрабатывает раньше и уносит миграции:
-// PageBlocks такой набор пропускает молча, и таблица осталась бы без слова.
-$report = resolve(['action' => 'uninstall', 'functions' => true, 'sets' => ['pbauth'], 'pbauth' => false]);
-check('миграций нет: PageBlocks не вызван', steps($report) === []);
-check('миграций нет: предупреждение WARN', ($report['levels'][0] ?? null) === 2, json_encode($report['levels'] ?? null));
-check('миграций нет: сказано, что таблица осталась', str_contains($report['log'] ?? '', 'осталась в базе'));
+/** Последняя запись - WARN, что таблица осталась, с командой отката. */
+function leftover(?array $report): bool
+{
+    $lines = explode("\n", (string) ($report['log'] ?? ''));
+
+    return end($report['levels']) === 2
+        && str_contains((string) end($lines), 'осталась в базе')
+        && str_contains((string) end($lines), 'rollback --target=0 --configuration=core/components/pbauth/src/phinx.php');
+}
+
+$before = ['resolver' => 'migrations_before', 'action' => 'uninstall', 'functions' => true, 'sets' => ['pbauth']];
+
+$report = resolve($before);
+check('удаление: один откат набора', steps($report) === ['migrations:pbauth:rollback'], implode(', ', steps($report)));
+check('удаление: журнал пишет PageBlocks', ($report['log'] ?? null) === '', (string) ($report['log'] ?? ''));
+check('удаление: резолвер доволен', ($report['returned'] ?? null) === true);
+
+foreach (['install', 'upgrade'] as $action) {
+    $report = resolve(['action' => $action] + $before);
+    check($action . ': _before ничего не делает', steps($report) === [] && ($report['log'] ?? null) === '');
+}
+
+$report = resolve(['runner' => false] + $before);
+check('PageBlocks снят: WARN про таблицу', leftover($report), (string) ($report['log'] ?? ''));
+check('PageBlocks снят: удаление идёт дальше', ($report['returned'] ?? null) === true);
+
+$report = resolve(['result' => false] + $before);
+check('откат упал: WARN про таблицу', leftover($report), (string) ($report['log'] ?? ''));
+check('откат упал: удаление идёт дальше', ($report['returned'] ?? null) === true);
+
+$report = resolve(['sets' => ['pageblocks']] + $before, true);
+check('набор неизвестен: PageBlocks не вызван', steps($report) === []);
+check('набор неизвестен: exec() назван', str_contains($report['log'] ?? '', 'exec() отключена'));
+check('набор неизвестен: WARN про таблицу и true', leftover($report) && ($report['returned'] ?? null) === true);
+
+// Без каталога миграций PageBlocks пропустил бы набор молча.
+$report = resolve(['pbauth' => false] + $before);
+check('миграций на диске нет: PageBlocks не вызван', steps($report) === []);
+check('миграций на диске нет: WARN про таблицу', leftover($report), (string) ($report['log'] ?? ''));
 
 echo PHP_EOL, $fail === 0
     ? 'Все проверки прошли'
@@ -166,7 +209,8 @@ exit($fail === 0 ? 0 : 1);
 /**
  * Дочерний процесс: собрать стенд, объявить дубли MODX, прогнать резолвер.
  *
- * Сценарий: action (install|upgrade|uninstall), functions - объявляет ли
+ * Сценарий: resolver (migrations|migrations_before, по умолчанию первый),
+ * action (install|upgrade|uninstall), functions - объявляет ли
  * раннер `pageblocks_run_migrations()`, sets - что знает
  * `PendingMigrations::sets()`, result - ответ заглушки, runner - есть ли файл
  * раннера, pbauth - есть ли каталог миграций pbAuth.
@@ -241,7 +285,13 @@ PHP;
     $transport = new xPDOTransport(new modX());
     $options = [xPDOTransport::PACKAGE_ACTION => $actions[$scenario['action'] ?? 'install']];
 
-    $returned = require __DIR__ . '/../_build/resolvers/migrations.php';
+    $resolver = (string) ($scenario['resolver'] ?? 'migrations');
+    if (!in_array($resolver, ['migrations', 'migrations_before'], true)) {
+        fwrite(STDERR, "Неизвестный резолвер: {$resolver}\n");
+        exit(1);
+    }
+
+    $returned = require __DIR__ . '/../_build/resolvers/' . $resolver . '.php';
 
     echo json_encode([
         'returned' => $returned,
