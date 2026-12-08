@@ -43,9 +43,61 @@ $autoload      = $componentPath . 'vendor/autoload.php';
 $phinxBin      = $componentPath . 'vendor/bin/phinx';
 $phinxConfig   = MODX_CORE_PATH . 'components/pbauth/src/phinx.php';
 
+/**
+ * Текст из темы `pbauth:setup`. Лексикон MODX в установке ненадёжен: на
+ * первой установке темы может не оказаться в кеше, на обновлении там лежит
+ * прежняя версия без новых ключей. Поэтому вслед за `$modx->lexicon()` файл
+ * темы читается с диска (язык менеджера, за ним английский) и запоминается
+ * на весь запрос в `$GLOBALS['pbauth_lexicon_cache']`. Копия кода в каждом
+ * резолвере и валидаторе неизбежна: xPDO кладёт их в пакет по одному файлу.
+ */
+$text = static function (string $key, array $params = []) use ($modx): string {
+    try {
+        if (isset($modx->lexicon) && is_object($modx->lexicon)) {
+            $modx->lexicon->load('pbauth:setup');
+            $value = $modx->lexicon($key, $params);
+            if (is_string($value) && $value !== '' && $value !== $key) {
+                return $value;
+            }
+        }
+    } catch (\Throwable $e) {
+    }
+
+    $language = 'en';
+    try {
+        $language = (string) ($_SESSION['manager_language']
+            ?? $modx->getOption('manager_language', null, $modx->getOption('cultureKey', null, 'en')));
+    } catch (\Throwable $e) {
+    }
+
+    $replace = [];
+    foreach ($params as $name => $value) {
+        $replace['[[+' . $name . ']]'] = (string) $value;
+    }
+
+    foreach (array_unique([$language, 'en']) as $lang) {
+        if (!preg_match('/^[a-z]{2,3}(?:[_-][a-z0-9]{2,8})?$/i', $lang)) {
+            continue;
+        }
+        if (!isset($GLOBALS['pbauth_lexicon_cache'][$lang])) {
+            $_lang = [];
+            $file = MODX_CORE_PATH . 'components/pbauth/lexicon/' . $lang . '/setup.inc.php';
+            if (is_readable($file)) {
+                include $file;
+            }
+            $GLOBALS['pbauth_lexicon_cache'][$lang] = array_filter($_lang, 'is_string');
+        }
+        if (isset($GLOBALS['pbauth_lexicon_cache'][$lang][$key])) {
+            return strtr($GLOBALS['pbauth_lexicon_cache'][$lang][$key], $replace);
+        }
+    }
+
+    return $key . ($params !== [] ? ' ' . json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '');
+};
+
 foreach ([$runnerFile, $autoload] as $required) {
     if (!is_readable($required)) {
-        $modx->log(modX::LOG_LEVEL_ERROR, '[pbAuth] PageBlocks file not found: ' . $required . '. Is PageBlocks installed?');
+        $modx->log(modX::LOG_LEVEL_ERROR, '[pbAuth] ' . $text('pbauth_setup_pageblocks_missing', ['path' => $required]));
         return false;
     }
 }
@@ -95,14 +147,12 @@ if (defined('PHP_BINDIR') && is_executable(PHP_BINDIR . '/php')) {
  * баннер PageBlocks о неприменённых миграциях: своих страниц в менеджере у
  * pbAuth нет, но набор `pbauth` PageBlocks проверяет на каждой своей.
  */
-$runPhinx = static function (string $title, string $command, string $manual) use ($modx): bool {
+$runPhinx = static function (string $title, string $command, string $manual) use ($modx, $text): bool {
     $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
     if (!function_exists('exec') || in_array('exec', $disabled, true)) {
         $modx->log(
             modX::LOG_LEVEL_ERROR,
-            '[pbAuth] ' . $title . ': функция exec() отключена на этом хостинге, а установленный PageBlocks '
-            . 'не умеет прогонять миграции pbAuth без неё. Обновите PageBlocks и переустановите pbAuth '
-            . 'или выполните из корня сайта вручную: ' . $manual
+            '[pbAuth] ' . $text('pbauth_setup_migrate_no_exec', ['title' => $title, 'command' => $manual])
         );
         return false;
     }
@@ -113,7 +163,11 @@ $runPhinx = static function (string $title, string $command, string $manual) use
     $output = trim(implode("\n", $lines));
 
     if ($code !== 0) {
-        $modx->log(modX::LOG_LEVEL_ERROR, '[pbAuth] ' . $title . ' завершился с кодом ' . $code . ': ' . $output);
+        $modx->log(modX::LOG_LEVEL_ERROR, '[pbAuth] ' . $text('pbauth_setup_phinx_failed', [
+            'title'  => $title,
+            'code'   => $code,
+            'output' => $output,
+        ]));
         return false;
     }
 

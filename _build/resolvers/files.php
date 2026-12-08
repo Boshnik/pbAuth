@@ -30,6 +30,58 @@
 if ($transport->xpdo) {
     $modx =& $transport->xpdo;
 
+    /**
+     * Текст из темы `pbauth:setup`. Лексикон MODX в установке ненадёжен: на
+     * первой установке темы может не оказаться в кеше, на обновлении там лежит
+     * прежняя версия без новых ключей. Поэтому вслед за `$modx->lexicon()` файл
+     * темы читается с диска (язык менеджера, за ним английский) и запоминается
+     * на весь запрос в `$GLOBALS['pbauth_lexicon_cache']`. Копия кода в каждом
+     * резолвере и валидаторе неизбежна: xPDO кладёт их в пакет по одному файлу.
+     */
+    $text = static function (string $key, array $params = []) use ($modx): string {
+        try {
+            if (isset($modx->lexicon) && is_object($modx->lexicon)) {
+                $modx->lexicon->load('pbauth:setup');
+                $value = $modx->lexicon($key, $params);
+                if (is_string($value) && $value !== '' && $value !== $key) {
+                    return $value;
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $language = 'en';
+        try {
+            $language = (string) ($_SESSION['manager_language']
+                ?? $modx->getOption('manager_language', null, $modx->getOption('cultureKey', null, 'en')));
+        } catch (\Throwable $e) {
+        }
+
+        $replace = [];
+        foreach ($params as $name => $value) {
+            $replace['[[+' . $name . ']]'] = (string) $value;
+        }
+
+        foreach (array_unique([$language, 'en']) as $lang) {
+            if (!preg_match('/^[a-z]{2,3}(?:[_-][a-z0-9]{2,8})?$/i', $lang)) {
+                continue;
+            }
+            if (!isset($GLOBALS['pbauth_lexicon_cache'][$lang])) {
+                $_lang = [];
+                $file = MODX_CORE_PATH . 'components/pbauth/lexicon/' . $lang . '/setup.inc.php';
+                if (is_readable($file)) {
+                    include $file;
+                }
+                $GLOBALS['pbauth_lexicon_cache'][$lang] = array_filter($_lang, 'is_string');
+            }
+            if (isset($GLOBALS['pbauth_lexicon_cache'][$lang][$key])) {
+                return strtr($GLOBALS['pbauth_lexicon_cache'][$lang][$key], $replace);
+            }
+        }
+
+        return $key . ($params !== [] ? ' ' . json_encode($params, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '');
+    };
+
     // В App/ раскладывается только то, что каждый сайт всё равно рисует по-своему.
     $appFolders = ['elements', 'lang'];
     // Роуты и контроллеры теперь живут в компоненте: роуты подаются через
@@ -71,30 +123,27 @@ if ($transport->xpdo) {
             );
             $retracted = pbauthRetract($retired, $core, $target, $manifest);
             pbauthWriteManifest($manifestFile, $manifest);
-            $modx->log(modX::LOG_LEVEL_INFO, sprintf(
-                '[pbAuth] Скопировано файлов: %d, обновлено своих копий: %d, оставлено файлов сайта: %d.',
-                $report['copied'],
-                $report['updated'],
-                count($report['kept'])
-            ));
+            $modx->log(modX::LOG_LEVEL_INFO, '[pbAuth] ' . $text('pbauth_setup_files_copied', [
+                'copied'  => $report['copied'],
+                'updated' => $report['updated'],
+                'kept'    => count($report['kept']),
+            ]));
             // По файлу на строку, и это не болтливость: каждая такая строка —
             // место, куда правки версии не доехали.
             foreach ($report['kept'] as $relative) {
                 $modx->log(
                     modX::LOG_LEVEL_WARN,
-                    "[pbAuth] App/{$relative} правлен сайтом и оставлен как есть — правки этой версии в него не попали."
-                    . " Сверьте его с core/components/pbauth/{$relative} вручную."
+                    '[pbAuth] ' . $text('pbauth_setup_file_kept', ['file' => $relative])
                 );
             }
             foreach ($report['failed'] as $relative) {
                 $modx->log(
                     modX::LOG_LEVEL_ERROR,
-                    "[pbAuth] App/{$relative} не удалось перезаписать — файл остался прежним, правки этой версии в него не попали."
-                    . ' Проверьте права на файл и повторите обновление.'
+                    '[pbAuth] ' . $text('pbauth_setup_file_failed', ['file' => $relative])
                 );
             }
             foreach ($retracted as $relative) {
-                $modx->log(modX::LOG_LEVEL_INFO, "[pbAuth] Удалена своя неизменённая копия App/{$relative} — файл теперь подаётся из компонента.");
+                $modx->log(modX::LOG_LEVEL_INFO, '[pbAuth] ' . $text('pbauth_setup_file_retracted', ['file' => $relative]));
             }
             break;
 
@@ -120,7 +169,10 @@ if ($transport->xpdo) {
             if (is_file($manifestFile)) {
                 unlink($manifestFile);
             }
-            $modx->log(modX::LOG_LEVEL_INFO, "[pbAuth] Удалено файлов: {$removed}, оставлено изменённых сайтом: {$kept}.");
+            $modx->log(modX::LOG_LEVEL_INFO, '[pbAuth] ' . $text('pbauth_setup_files_removed', [
+                'removed' => $removed,
+                'kept'    => $kept,
+            ]));
             break;
     }
 }

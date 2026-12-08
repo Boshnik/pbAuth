@@ -156,7 +156,7 @@ check(
 check('функции нет: резолвер отдаёт false', ($report['returned'] ?? null) === false);
 
 $report = resolve(['action' => 'install', 'functions' => true, 'sets' => ['pbauth'], 'runner' => false]);
-check('файла раннера нет: прежняя ошибка', str_contains($report['log'] ?? '', 'Is PageBlocks installed?'), $report['log'] ?? '');
+check('файла раннера нет: прежняя ошибка', str_contains($report['log'] ?? '', 'PageBlocks установлен?'), $report['log'] ?? '');
 check('файла раннера нет: резолвер отдаёт false', ($report['returned'] ?? null) === false);
 
 echo PHP_EOL, '--- Откат на удалении: валидатор uninstall.php ---', PHP_EOL;
@@ -253,6 +253,7 @@ check(
     end($report['levels']) === 2 && str_contains($report['log'] ?? '', 'не удалён'),
     (string) ($report['log'] ?? '')
 );
+check('DROP не прошёл: причина от базы', str_contains($report['log'] ?? '', 'DROP TABLE: DROP command denied'), (string) ($report['log'] ?? ''));
 check('DROP не прошёл: удаление идёт дальше', ($report['returned'] ?? null) === true);
 
 $report = resolve(['journal' => ['exists' => true, 'rows' => 0], 'repeat' => 3] + $validator);
@@ -267,6 +268,20 @@ check('откат упал: журнал не тронут', ($report['sql'] ?? 
 
 $report = resolve(['journal' => ['exists' => true, 'rows' => 0], 'runner' => false] + $validator);
 check('PageBlocks снят: журнал не тронут', ($report['sql'] ?? null) === [], json_encode($report['sql'] ?? null));
+
+echo PHP_EOL, '--- Тексты из лексикона pbauth:setup ---', PHP_EOL;
+
+$report = resolve(['language' => 'de', 'result' => false] + $validator);
+check('язык менеджера de: немецкий текст', str_contains($report['log'] ?? '', 'Deinstallation angehalten'), (string) ($report['log'] ?? ''));
+
+$report = resolve(['language' => 'xx', 'result' => false] + $validator);
+check('темы на языке нет: английский', str_contains($report['log'] ?? '', 'the uninstall stopped'), (string) ($report['log'] ?? ''));
+
+$report = resolve(['language' => '../en', 'result' => false] + $validator);
+check('язык не похож на код: английский', str_contains($report['log'] ?? '', 'the uninstall stopped'), (string) ($report['log'] ?? ''));
+
+$report = resolve(['runner' => false] + $validator);
+check('ни одного ключа вместо текста', !str_contains($report['log'] ?? '', 'pbauth_setup_'), (string) ($report['log'] ?? ''));
 
 echo PHP_EOL, $fail === 0
     ? 'Все проверки прошли'
@@ -284,7 +299,8 @@ exit($fail === 0 ? 0 : 1);
  * `PendingMigrations::sets()`, result - ответ заглушки, runner - есть ли файл
  * раннера, pbauth - есть ли каталог миграций pbAuth, journal - журнал Phinx в
  * базе: exists, rows, drop (удаётся ли DROP TABLE), phinx - код выхода
- * поддельного `vendor/bin/phinx` (без ключа файла нет).
+ * поддельного `vendor/bin/phinx` (без ключа файла нет), language - язык
+ * менеджера (по умолчанию ru).
  */
 function pbaMigrationsChild(string $stand, array $scenario): void
 {
@@ -298,6 +314,13 @@ function pbaMigrationsChild(string $stand, array $scenario): void
     }
     if ($scenario['pbauth'] ?? true) {
         mkdir(MODX_CORE_PATH . 'components/pbauth/src/Database/migrations', 0777, true);
+    }
+    // Тексты резолверов - тема `pbauth:setup` с диска: лексикона MODX у
+    // заглушки нет, как его нет в кеше на первой установке.
+    foreach (glob(__DIR__ . '/../core/components/pbauth/lexicon/*/setup.inc.php') as $file) {
+        $dir = MODX_CORE_PATH . 'components/pbauth/lexicon/' . basename(dirname($file));
+        is_dir($dir) || mkdir($dir, 0777, true);
+        copy($file, $dir . '/setup.inc.php');
     }
 
     $runner = "<?php\n";
@@ -341,7 +364,16 @@ PHP;
 
             public function getOption($key, $options = null, $default = null)
             {
-                return $key === 'table_prefix' ? 'modx_' : $default;
+                return match ($key) {
+                    'table_prefix'     => 'modx_',
+                    'manager_language' => $GLOBALS['pbaLanguage'],
+                    default            => $default,
+                };
+            }
+
+            public function errorInfo(): array
+            {
+                return ['42000', 1142, 'DROP command denied'];
             }
 
             public function quote($value): string
@@ -398,6 +430,7 @@ PHP;
 
     $GLOBALS['pbaCalls'] = [];
     $GLOBALS['pbaResult'] = (bool) ($scenario['result'] ?? true);
+    $GLOBALS['pbaLanguage'] = (string) ($scenario['language'] ?? 'ru');
     $GLOBALS['pbaJournal'] = ((array) ($scenario['journal'] ?? [])) + ['exists' => false, 'rows' => 0, 'drop' => true];
 
     $actions = ['install' => 0, 'upgrade' => 1, 'uninstall' => 2];

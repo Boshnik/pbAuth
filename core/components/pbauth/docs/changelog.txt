@@ -29,6 +29,8 @@
  - a failed rollback stops the uninstall before anything is removed: the package
    stays installed and the log names the manual rollback command
  - after the rollback the empty `pba_migrations` journal is dropped as well
+ - installer and uninstaller messages come from the `pbauth:setup` lexicon
+   (en, ru, uk, de) instead of being hardcoded in Russian
 
 ### Upgrading
  - the upgrade now replaces the form chunks and page templates in

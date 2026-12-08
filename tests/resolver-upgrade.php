@@ -193,9 +193,21 @@ $resolver = (string) file_get_contents(__DIR__ . '/../_build/resolvers/files.php
 
 check(
     'есть цикл по kept с подстановкой пути',
-    (bool) preg_match('~foreach \(\$report\[.kept.\] as \$relative\).*?App/\{\$relative\}~s', $resolver),
+    (bool) preg_match('~foreach \(\$report\[.kept.\] as \$relative\).*?\'file\' => \$relative~s', $resolver),
     'оставленные файлы не называются по имени'
 );
+
+// Сам текст - в теме pbauth:setup, во всех четырёх локалях: путь в нём обязан
+// подставляться, иначе строка в логе снова без имени файла.
+foreach (['en', 'ru', 'uk', 'de'] as $language) {
+    $_lang = [];
+    include __DIR__ . '/../core/components/pbauth/lexicon/' . $language . '/setup.inc.php';
+    check(
+        $language . ': текст про оставленный файл называет путь',
+        str_contains((string) ($_lang['pbauth_setup_file_kept'] ?? ''), 'App/[[+file]]'),
+        (string) ($_lang['pbauth_setup_file_kept'] ?? 'ключа нет')
+    );
+}
 check(
     'строка идёт уровнем WARN',
     (bool) preg_match('~foreach \(\$report\[.kept.\].*?LOG_LEVEL_WARN~s', $resolver),
