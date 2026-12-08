@@ -33,6 +33,14 @@ if (is_readable($pageblocksSrc . 'Database/console-modx.php') && is_readable($pa
 
     require_once $coreDir . '/components/pageblocks/vendor/autoload.php';
 
+    // `migrate`, `rollback` и `breakpoint` из консоли берут ту же блокировку
+    // MySQL, что прогон внутри процесса: две записи схемы в одну базу
+    // одновременно - и журнал Phinx расходится с таблицами. PageBlocks без
+    // функции - прежний прогон без блокировки.
+    if (function_exists('pageblocks_console_lock')) {
+        pageblocks_console_lock($modx);
+    }
+
     return \Boshnik\PageBlocks\Database\PhinxConfig::build(
         \Boshnik\PageBlocks\Database\ConnectionConfig::fromModx($modx),
         $paths,
