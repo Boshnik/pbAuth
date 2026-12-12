@@ -62,6 +62,8 @@
  - turning two-factor off and reissuing backup codes accept the current
    password or a valid authenticator or backup code; a user signed up through
    a social network is asked for the code only
+ - a social link whose user no longer exists is removed on sign-in instead of
+   failing every time
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

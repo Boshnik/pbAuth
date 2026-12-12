@@ -113,7 +113,7 @@ class SocialController extends AuthController
     protected function resolve(string $provider, SocialUser $socialUser, string $intent, string $redirect)
     {
         $current = $this->currentUser();
-        $account = PbaSocialAccount::findAccount($provider, $socialUser->id);
+        $account = $this->findLiveAccount($provider, $socialUser->id);
 
         // Аккаунт уже за кем-то закреплён.
         if ($account) {
@@ -175,6 +175,28 @@ class SocialController extends AuthController
         }
 
         return $this->register($provider, $socialUser, $redirect, false);
+    }
+
+    /**
+     * Привязка сети к живому пользователю или null.
+     *
+     * Привязка, чей пользователь удалён, — осиротевшая: её оставляли удаления
+     * до появления обработчика OnUserRemove и оставляют, если событие у
+     * плагина не прикреплено. Раньше она давала `auth.social_failed` навсегда:
+     * ни войти этой сетью, ни завести аккаунт заново. Теперь она удаляется, и
+     * вход идёт так, будто её не было.
+     */
+    protected function findLiveAccount(string $provider, string $providerId)
+    {
+        $account = PbaSocialAccount::findAccount($provider, $providerId);
+        if (!$account || $this->modx->getCount($this->userClassKey, ['id' => (int)$account->user_id]) > 0) {
+            return $account;
+        }
+
+        $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] Удалена привязка ' . $provider . ' к несуществующему пользователю ' . (int)$account->user_id);
+        $account->delete();
+
+        return null;
     }
 
     /* ------------------------------------------------------------------ */
