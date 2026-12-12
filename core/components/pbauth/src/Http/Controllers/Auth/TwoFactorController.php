@@ -5,10 +5,12 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Totp;
 use Boshnik\PbAuth\Support\TwoFactor;
+use Boshnik\PbAuth\Support\TwoFactorConfirm;
 
 /**
  * Двухфакторная проверка: и шаг ввода кода при входе, и подключение в профиле.
@@ -60,21 +62,10 @@ class TwoFactorController extends AuthController
             return response()->error(lang($denial === AccountAccess::BLOCKED ? 'auth.account_blocked' : 'auth.account_inactive'), [], 403);
         }
 
-        // Счётчик по пользователю, а не по сессии: новая сессия иначе давала
-        // бы новые попытки. Попытка засчитывается до сверки — так параллельные
-        // запросы не проскочат предел, и резервные коды считаются наравне с
-        // кодами приложения. Верный код счётчик сбрасывает.
-        $maxAttempts = (int)Config::get('two_factor_attempts', 5);
-        $attemptsKey = static::attemptsKey($user);
-        if ($maxAttempts > 0) {
-            $lockout = max(1, (int)Config::get('two_factor_lockout', 900));
-            if (RateLimiter::tooManyAttempts($attemptsKey, $maxAttempts)
-                || RateLimiter::hit($attemptsKey, $lockout) > $maxAttempts
-            ) {
-                $this->forget(static::PENDING);
+        if (!$this->codeAttemptAllowed($user)) {
+            $this->forget(static::PENDING);
 
-                return response()->error(lang('auth.two_factor_too_many'), [], 429);
-            }
+            return response()->error(lang('auth.two_factor_too_many'), [], 429);
         }
 
         if (!TwoFactor::verify($user, $request->code, (int)Config::get('two_factor_window', 1))) {
@@ -83,7 +74,7 @@ class TwoFactorController extends AuthController
             ]);
         }
 
-        RateLimiter::clear($attemptsKey);
+        RateLimiter::clear(static::attemptsKey($user));
 
         // Атрибуты входа пришли с шага пароля: с ними сессия получает срок
         // cookie по «запомнить меня», как у процессора. Ожидание без них
@@ -104,6 +95,30 @@ class TwoFactorController extends AuthController
         return 'pbauth_2fa:' . (int)$user->get('id');
     }
 
+    /**
+     * Засчитывает попытку кода и говорит, можно ли его сверять.
+     *
+     * Счётчик по пользователю, а не по сессии: новая сессия иначе давала бы
+     * новые попытки. Один на вход и на подтверждение в профиле — иначе код
+     * перебирали бы там, где предел отдельный. Попытка засчитывается до
+     * сверки — так параллельные запросы не проскочат предел, и резервные коды
+     * считаются наравне с кодами приложения. Верный код счётчик сбрасывает
+     * (вызывающий).
+     */
+    protected function codeAttemptAllowed($user): bool
+    {
+        $maxAttempts = (int)Config::get('two_factor_attempts', 5);
+        if ($maxAttempts <= 0) {
+            return true;
+        }
+
+        $key = static::attemptsKey($user);
+        $lockout = max(1, (int)Config::get('two_factor_lockout', 900));
+
+        return !RateLimiter::tooManyAttempts($key, $maxAttempts)
+            && RateLimiter::hit($key, $lockout) <= $maxAttempts;
+    }
+
     /* ------------------------------------------------------------------ */
     /* Подключение в профиле                                               */
     /* ------------------------------------------------------------------ */
@@ -119,6 +134,8 @@ class TwoFactorController extends AuthController
             'title' => lang('auth.two_factor_settings_title'),
             'two_factor_on' => $enabled,
             'backup_codes_left' => $enabled ? TwoFactor::backupCodesLeft($user) : 0,
+            // Пароля не знает (завёлся соцсетью): подтверждать только кодом.
+            'passwordless' => SocialAccounts::isPasswordless($user),
             // Показываются один раз, сразу после включения или перевыпуска.
             'backup_codes' => $this->pull(static::CODES) ?: [],
         ];
@@ -179,10 +196,8 @@ class TwoFactorController extends AuthController
         $request->validate(Config::rules('two_factor_disable'));
 
         $user = $this->modx->user;
-        if (!$this->passwordMatches($user, $request->password)) {
-            return response()->error('', [
-                'password' => lang('auth.old_password_error'),
-            ]);
+        if ($refusal = $this->confirmOwner($user, $request)) {
+            return $refusal;
         }
 
         TwoFactor::disable($user);
@@ -204,10 +219,8 @@ class TwoFactorController extends AuthController
             return response()->error(lang('auth.two_factor_not_enabled'));
         }
 
-        if (!$this->passwordMatches($user, $request->password)) {
-            return response()->error('', [
-                'password' => lang('auth.old_password_error'),
-            ]);
+        if ($refusal = $this->confirmOwner($user, $request)) {
+            return $refusal;
         }
 
         $codes = TwoFactor::regenerateBackupCodes($user, (int)Config::get('two_factor_backup_codes', 8));
@@ -273,6 +286,58 @@ class TwoFactorController extends AuthController
     {
         return (string)(Config::get('two_factor_issuer')
             ?: $this->modx->getOption('site_name', null, 'MODX'));
+    }
+
+    /**
+     * Подтверждение действия со вторым фактором: текущим паролем или
+     * действующим кодом (TwoFactorConfirm). null — подтверждено, иначе ответ
+     * с отказом.
+     *
+     * Код сверяется TwoFactor::verify(), то есть тратится, как при входе:
+     * интервал запоминается, резервный код вычёркивается. Попытки кода идут в
+     * тот же счётчик, что при входе.
+     */
+    protected function confirmOwner($user, Request $request)
+    {
+        $passwordless = SocialAccounts::isPasswordless($user);
+        $password = $request->input('password');
+        $code = $request->input('code');
+
+        $method = TwoFactorConfirm::method(
+            is_string($password) ? $password : null,
+            is_string($code) ? $code : null,
+            $passwordless
+        );
+
+        if ($method === TwoFactorConfirm::NONE) {
+            return response()->error('', $passwordless
+                ? ['code' => lang('auth.two_factor_code_required')]
+                : ['password' => lang('auth.two_factor_confirm_required')]);
+        }
+
+        if ($method === TwoFactorConfirm::PASSWORD) {
+            if ($this->passwordMatches($user, $password)) {
+                return null;
+            }
+
+            return response()->error('', [
+                'password' => lang('auth.old_password_error'),
+            ]);
+        }
+
+        if (!$this->codeAttemptAllowed($user)) {
+            return response()->error(lang('auth.two_factor_confirm_too_many'), [], 429);
+        }
+
+        if (!TwoFactor::verify($user, (string)$code, (int)Config::get('two_factor_window', 1))) {
+            return response()->error('', [
+                'code' => lang('auth.two_factor_invalid'),
+            ]);
+        }
+
+        RateLimiter::clear(static::attemptsKey($user));
+
+        return null;
     }
 
     protected function passwordMatches($user, ?string $password): bool

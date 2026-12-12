@@ -120,11 +120,17 @@ return [
     'two_factor_open_app' => 'Відкрити в застосунку',
     'two_factor_enable_submit' => 'Увімкнути',
     'two_factor_disable_title' => 'Вимкнути',
-    'two_factor_disable_hint' => 'Акаунт залишиться захищеним лише паролем. Підтвердьте дію поточним паролем.',
+    'two_factor_disable_hint' => 'Код під час входу більше не запитуватиметься.',
     'two_factor_disable_submit' => 'Вимкнути',
     'two_factor_regenerate_title' => 'Випустити нові резервні коди',
     'two_factor_regenerate_hint' => 'Старі коди перестануть працювати одразу.',
     'two_factor_regenerate_submit' => 'Випустити',
+    'field_two_factor_code' => 'Код із застосунку або резервний код',
+    'two_factor_confirm_hint' => 'Підтвердьте поточним паролем або кодом із застосунку — підійде й резервний код.',
+    'two_factor_confirm_hint_code' => 'Підтвердьте кодом із застосунку або резервним кодом.',
+    'two_factor_confirm_required' => 'Введіть поточний пароль або код із застосунку.',
+    'two_factor_code_required' => 'Введіть код із застосунку або резервний код.',
+    'two_factor_confirm_too_many' => 'Забагато невірних кодів. Спробуйте пізніше.',
     'two_factor_link' => 'Підтвердження входу',
 
     // social

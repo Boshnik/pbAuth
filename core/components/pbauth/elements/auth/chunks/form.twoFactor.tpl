@@ -29,10 +29,21 @@
         <input type="hidden" name="_token" value="{csrf_token}">
         <h5>{lang 'auth.two_factor_regenerate_title'}</h5>
         <p class="small">{lang 'auth.two_factor_regenerate_hint'}</p>
+        {* Подтверждение - паролем или кодом. Кто завёлся соцсетью, пароля не
+           знает: ему только код. *}
+        <p class="small text-muted">{if $passwordless}{lang 'auth.two_factor_confirm_hint_code'}{else}{lang 'auth.two_factor_confirm_hint'}{/if}</p>
+        {if !$passwordless}
         <div class="form-group mb-3">
             <label class="mb-2" for="regen_password">{lang 'auth.field_current_password'}</label>
-            <input type="password" name="password" id="regen_password" class="form-control{if $errors.password} is-invalid{/if}" required>
+            <input type="password" name="password" id="regen_password" class="form-control{if $errors.password} is-invalid{/if}" autocomplete="current-password">
             <span class="invalid-feedback" data-error="password">{$errors.password|escape}</span>
+        </div>
+        {/if}
+        <div class="form-group mb-3">
+            <label class="mb-2" for="regen_code">{lang 'auth.field_two_factor_code'}</label>
+            <input type="text" name="code" id="regen_code" class="form-control{if $errors.code} is-invalid{/if}"
+                   autocomplete="one-time-code" maxlength="12"{if $passwordless} required{/if}>
+            <span class="invalid-feedback" data-error="code">{$errors.code|escape}</span>
         </div>
         <button type="submit" class="btn btn-outline-dark">
             <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>
@@ -44,9 +55,21 @@
         <input type="hidden" name="_token" value="{csrf_token}">
         <h5>{lang 'auth.two_factor_disable_title'}</h5>
         <p class="small">{lang 'auth.two_factor_disable_hint'}</p>
+        {* Подтверждение - паролем или кодом. Кто завёлся соцсетью, пароля не
+           знает: ему только код. *}
+        <p class="small text-muted">{if $passwordless}{lang 'auth.two_factor_confirm_hint_code'}{else}{lang 'auth.two_factor_confirm_hint'}{/if}</p>
+        {if !$passwordless}
         <div class="form-group mb-3">
             <label class="mb-2" for="disable_password">{lang 'auth.field_current_password'}</label>
-            <input type="password" name="password" id="disable_password" class="form-control" required>
+            <input type="password" name="password" id="disable_password" class="form-control{if $errors.password} is-invalid{/if}" autocomplete="current-password">
+            <span class="invalid-feedback" data-error="password">{$errors.password|escape}</span>
+        </div>
+        {/if}
+        <div class="form-group mb-3">
+            <label class="mb-2" for="disable_code">{lang 'auth.field_two_factor_code'}</label>
+            <input type="text" name="code" id="disable_code" class="form-control{if $errors.code} is-invalid{/if}"
+                   autocomplete="one-time-code" maxlength="12"{if $passwordless} required{/if}>
+            <span class="invalid-feedback" data-error="code">{$errors.code|escape}</span>
         </div>
         <button type="submit" class="btn btn-danger">
             <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>

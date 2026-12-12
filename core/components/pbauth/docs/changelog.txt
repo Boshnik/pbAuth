@@ -59,6 +59,9 @@
    `allowed_days` and fires `OnBeforeWebLogin` (which can refuse) and
    `OnWebLogin` like the MODX login processor
  - e-mail confirmation and social sign-in fire `OnWebLogin`
+ - turning two-factor off and reissuing backup codes accept the current
+   password or a valid authenticator or backup code; a user signed up through
+   a social network is asked for the code only
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
@@ -84,6 +87,12 @@
    from zero after the update; limit refusals answer 429 instead of 422
  - a return address without a leading `/` (`profile`) now falls back to the
    default redirect instead of becoming `/profile`
+ - rule `two_factor_disable`: `password` and new `code` are both optional;
+   `form.twoFactor.tpl` gets a code field and `$passwordless`; new keys
+   `field_two_factor_code`, `two_factor_confirm_hint`,
+   `two_factor_confirm_hint_code`, `two_factor_confirm_required`,
+   `two_factor_code_required`, `two_factor_confirm_too_many`, new text of
+   `two_factor_disable_hint` — a site with its own copies updates them by hand
 
 ## [1.1.1-pl] - 2026-10-14
 

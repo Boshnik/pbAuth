@@ -95,9 +95,15 @@ check('сброс: токен гасится до входа', strpos($reset, "s
 check('сброс: второй фактор не обходится', str_contains($reset, '$this->beginTwoFactor($user'));
 check('сброс: сессия закрепляется', str_contains($reset, 'SingleSession::claim($user);'));
 
-check('2FA: счётчик по пользователю через RateLimiter', str_contains($twoFactor, 'RateLimiter::tooManyAttempts($attemptsKey, $maxAttempts)'));
-check('2FA: попытка засчитывается до сверки кода', strpos($twoFactor, 'RateLimiter::hit(') < strpos($twoFactor, 'TwoFactor::verify('));
-check('2FA: верный код сбрасывает счётчик', str_contains($twoFactor, 'RateLimiter::clear($attemptsKey);'));
+// Счёт вынесен в codeAttemptAllowed(): им же пользуется подтверждение кодом
+// в профиле (выключение и перевыпуск кодов), см. tests/two-factor-confirm.php.
+preg_match('~function codeAttemptAllowed\(.*?\n    }\n~s', $twoFactor, $attemptM);
+preg_match('~public function verify\(.*?\n    }\n~s', $twoFactor, $verifyM);
+$attempt = $attemptM[0] ?? '';
+$verifyBody = $verifyM[0] ?? '';
+check('2FA: счётчик по пользователю через RateLimiter', str_contains($attempt, 'RateLimiter::tooManyAttempts($key, $maxAttempts)') && str_contains($attempt, 'static::attemptsKey($user)'));
+check('2FA: попытка засчитывается до сверки кода', str_contains($attempt, 'RateLimiter::hit(') && strpos($verifyBody, 'codeAttemptAllowed($user)') !== false && strpos($verifyBody, 'codeAttemptAllowed($user)') < strpos($verifyBody, 'TwoFactor::verify('));
+check('2FA: верный код сбрасывает счётчик', str_contains($verifyBody, 'RateLimiter::clear(static::attemptsKey($user));'));
 check('2FA: счётчика в сессии больше нет', !str_contains($twoFactor, "['attempts']"));
 check('вход с 2FA: блокировка до пароля', strpos($login, '$this->checkIsBlocked($user)') < strpos($login, '->passwordMatches('));
 check('вход с 2FA: неверный пароль считается', str_contains($login, '$this->failedLogin($user);'));

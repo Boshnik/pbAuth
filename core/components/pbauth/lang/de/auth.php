@@ -120,11 +120,17 @@ return [
     'two_factor_open_app' => 'In der App öffnen',
     'two_factor_enable_submit' => 'Einschalten',
     'two_factor_disable_title' => 'Ausschalten',
-    'two_factor_disable_hint' => 'Das Konto ist dann nur noch durch das Passwort geschützt. Bestätigen Sie mit dem aktuellen Passwort.',
+    'two_factor_disable_hint' => 'Beim Anmelden wird kein Code mehr abgefragt.',
     'two_factor_disable_submit' => 'Ausschalten',
     'two_factor_regenerate_title' => 'Neue Backup-Codes ausstellen',
     'two_factor_regenerate_hint' => 'Die alten Codes funktionieren sofort nicht mehr.',
     'two_factor_regenerate_submit' => 'Ausstellen',
+    'field_two_factor_code' => 'Code aus der App oder Backup-Code',
+    'two_factor_confirm_hint' => 'Bestätigen Sie mit Ihrem aktuellen Passwort oder einem Code aus der App – ein Backup-Code geht auch.',
+    'two_factor_confirm_hint_code' => 'Bestätigen Sie mit einem Code aus der App oder einem Backup-Code.',
+    'two_factor_confirm_required' => 'Geben Sie Ihr aktuelles Passwort oder einen Code aus der App ein.',
+    'two_factor_code_required' => 'Geben Sie einen Code aus der App oder einen Backup-Code ein.',
+    'two_factor_confirm_too_many' => 'Zu viele falsche Codes. Versuchen Sie es später erneut.',
     'two_factor_link' => 'Bestätigung der Anmeldung',
 
     // social

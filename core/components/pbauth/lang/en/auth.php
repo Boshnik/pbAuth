@@ -120,11 +120,17 @@ return [
     'two_factor_open_app' => 'Open in the authenticator app',
     'two_factor_enable_submit' => 'Turn on',
     'two_factor_disable_title' => 'Turn off',
-    'two_factor_disable_hint' => 'The account will be protected by the password alone. Confirm with the current password.',
+    'two_factor_disable_hint' => 'You will no longer be asked for a code when signing in.',
     'two_factor_disable_submit' => 'Turn off',
     'two_factor_regenerate_title' => 'Reissue backup codes',
     'two_factor_regenerate_hint' => 'The old codes stop working immediately.',
     'two_factor_regenerate_submit' => 'Reissue',
+    'field_two_factor_code' => 'Authenticator code or backup code',
+    'two_factor_confirm_hint' => 'Confirm with your current password or an authenticator code — a backup code works too.',
+    'two_factor_confirm_hint_code' => 'Confirm with an authenticator code or a backup code.',
+    'two_factor_confirm_required' => 'Enter your current password or an authenticator code.',
+    'two_factor_code_required' => 'Enter an authenticator code or a backup code.',
+    'two_factor_confirm_too_many' => 'Too many wrong codes. Try again later.',
     'two_factor_link' => 'Two-step confirmation',
 
     // social

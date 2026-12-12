@@ -84,8 +84,13 @@ return [
         'two_factor_enable' => [
             'code' => 'required|string|min:6|max:6',
         ],
+        // Выключение и перевыпуск кодов: текущий пароль или код из приложения
+        // (резервный тоже). Оба необязательны правилом - что прислано и чего
+        // не хватает, решает контроллер (Support\TwoFactorConfirm): у
+        // заведённого соцсетью пароля нет, ему годится только код.
         'two_factor_disable' => [
-            'password' => 'required|string',
+            'password' => 'nullable|string',
+            'code' => 'nullable|string|min:6|max:12',
         ],
         'social_email' => [
             'email' => 'required|email|unique:user_attributes',

@@ -120,11 +120,17 @@ return [
     'two_factor_open_app' => 'Открыть в приложении',
     'two_factor_enable_submit' => 'Включить',
     'two_factor_disable_title' => 'Выключить',
-    'two_factor_disable_hint' => 'Аккаунт останется защищён только паролем. Подтвердите действие текущим паролем.',
+    'two_factor_disable_hint' => 'Код при входе больше не будет спрашиваться.',
     'two_factor_disable_submit' => 'Выключить',
     'two_factor_regenerate_title' => 'Выпустить новые резервные коды',
     'two_factor_regenerate_hint' => 'Старые коды перестанут работать сразу.',
     'two_factor_regenerate_submit' => 'Выпустить',
+    'field_two_factor_code' => 'Код из приложения или резервный код',
+    'two_factor_confirm_hint' => 'Подтвердите текущим паролем или кодом из приложения — подойдёт и резервный код.',
+    'two_factor_confirm_hint_code' => 'Подтвердите кодом из приложения или резервным кодом.',
+    'two_factor_confirm_required' => 'Введите текущий пароль или код из приложения.',
+    'two_factor_code_required' => 'Введите код из приложения или резервный код.',
+    'two_factor_confirm_too_many' => 'Слишком много неверных кодов. Попробуйте позже.',
     'two_factor_link' => 'Подтверждение входа',
 
     // social
