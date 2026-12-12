@@ -2,7 +2,6 @@
 
 return [
     // Controllers
-    'user_confirm_password_success' => 'Ваш пароль подтверждён.',
     'forgot_password_success' => 'Если адрес зарегистрирован и подтверждён, мы отправили ссылку для смены пароля. Проверьте почту и папку «Спам».',
     'update_profile_success' => 'Профиль успешно обновлён.',
     'register_error' => 'Не удалось зарегистрировать пользователя.',
@@ -19,7 +18,6 @@ return [
     'profile_title' => 'Профиль',
     'login_title' => 'Вход',
     'forgot_password_title' => 'Забыли пароль',
-    'confirm_password_title' => 'Подтвердите пароль',
     'change_password_title' => 'Изменить пароль',
 
     // Emails
@@ -64,9 +62,6 @@ return [
     'form_forgot_password_subtitle' => 'Введите email для получения ссылки',
     'form_forgot_password_submit' => 'Отправить ссылку',
     // form confirm password
-    'form_confirm_password_title' => 'Подтвердите пароль',
-    'form_confirm_password_subtitle' => 'Это защищенная зона. Подтвердите пароль.',
-    'form_confirm_password_submit' => 'Подтвердить',
     // form change password
     'form_change_password_title' => 'Обновить пароль',
     'form_change_password_subtitle' => 'Используйте надежный пароль',

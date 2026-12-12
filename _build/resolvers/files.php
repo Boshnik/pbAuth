@@ -87,7 +87,10 @@ if ($transport->xpdo) {
     // Роуты и контроллеры теперь живут в компоненте: роуты подаются через
     // Route::addRoutesPath() из bootstrap.php, контроллеры настраиваются через
     // App/config/pbauth.php. Свои нетронутые копии в App/ компонент убирает.
-    $retired = array_merge(['routes/auth.php'], array_map(
+    // ConfirmPassword из компонента удалён, но в списке остаётся: его копию в
+    // App/ разложили прежние версии, и убрать её, нетронутую, должно обновление.
+    // По той же причине здесь его форма — компонент её больше не поставляет.
+    $retired = array_merge(['routes/auth.php', 'elements/auth/chunks/form.confirmPassword.tpl'], array_map(
         fn($name) => "Http/Controllers/Auth/{$name}Controller.php",
         ['Auth', 'ChangePassword', 'ConfirmPassword', 'ForgotPassword', 'Login', 'Profile', 'Register', 'ResetPassword']
     ));

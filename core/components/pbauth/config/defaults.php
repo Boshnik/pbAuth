@@ -25,7 +25,6 @@ return [
         'forgot_password' => 'form.forgotPassword',
         'reset_password' => 'form.resetPassword',
         'change_password' => 'form.changePassword',
-        'confirm_password' => 'form.confirmPassword',
         'resend_verification' => 'form.resendVerification',
         'two_factor_challenge' => 'form.twoFactorChallenge',
         'two_factor' => 'form.twoFactor',
@@ -42,8 +41,7 @@ return [
             // Без `min`: длину задаёт правило нового пароля, а здесь сверяется
             // уже существующий. У перенесённых и заведённых менеджером пароли
             // бывают короче восьми знаков, и с `min:8` такой человек не мог бы
-            // ни войти, ни сменить пароль. То же у `old_password` и
-            // `confirm_password` ниже.
+            // ни войти, ни сменить пароль. То же у `old_password` ниже.
             'password' => 'required|string',
         ],
         'register' => [
@@ -73,10 +71,6 @@ return [
         'change_password' => [
             'old_password' => 'required|string',
             'password' => 'required|string|min:8|confirmed',
-        ],
-        'confirm_password' => [
-            'honeypot' => 'empty',
-            'password' => 'required|string',
         ],
         'two_factor_challenge' => [
             'code' => 'required|string|min:6|max:12',
@@ -259,7 +253,6 @@ return [
         'forgot_password' => \Boshnik\PbAuth\Http\Controllers\Auth\ForgotPasswordController::class,
         'reset_password' => \Boshnik\PbAuth\Http\Controllers\Auth\ResetPasswordController::class,
         'change_password' => \Boshnik\PbAuth\Http\Controllers\Auth\ChangePasswordController::class,
-        'confirm_password' => \Boshnik\PbAuth\Http\Controllers\Auth\ConfirmPasswordController::class,
         'resend_verification' => \Boshnik\PbAuth\Http\Controllers\Auth\ResendVerificationController::class,
         'two_factor' => \Boshnik\PbAuth\Http\Controllers\Auth\TwoFactorController::class,
         'social' => \Boshnik\PbAuth\Http\Controllers\Auth\SocialController::class,

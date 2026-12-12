@@ -2,7 +2,6 @@
 
 return [
     // Controller
-    'user_confirm_password_success' => 'Ihr Passwort wurde bestätigt.',
     'forgot_password_success' => 'Ist die Adresse registriert und bestätigt, haben wir einen Link zum Zurücksetzen des Passworts gesendet. Prüfen Sie den Posteingang und den Spam-Ordner.',
     'update_profile_success' => 'Profil erfolgreich aktualisiert.',
     'register_error' => 'Benutzer konnte nicht registriert werden.',
@@ -19,7 +18,6 @@ return [
     'profile_title' => 'Profil',
     'login_title' => 'Anmelden',
     'forgot_password_title' => 'Passwort vergessen',
-    'confirm_password_title' => 'Passwort bestätigen',
     'change_password_title' => 'Passwort ändern',
 
     // Emails
@@ -64,9 +62,6 @@ return [
     'form_forgot_password_subtitle' => 'Geben Sie Ihre E-Mail ein, um einen Link zum Zurücksetzen zu erhalten',
     'form_forgot_password_submit' => 'Link zum Zurücksetzen senden',
     // form confirm password
-    'form_confirm_password_title' => 'Passwort bestätigen',
-    'form_confirm_password_subtitle' => 'Dies ist ein sicherer Bereich. Bitte bestätigen Sie Ihr Passwort.',
-    'form_confirm_password_submit' => 'Bestätigen',
     // form change password
     'form_change_password_title' => 'Passwort aktualisieren',
     'form_change_password_subtitle' => 'Verwenden Sie ein sicheres, zufälliges Passwort',

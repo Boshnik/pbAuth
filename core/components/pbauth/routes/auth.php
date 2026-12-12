@@ -24,9 +24,6 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/confirm-password', Controllers::action('confirm_password', 'show'))->name('pageConfirmPassword');
-    Route::post('/confirm-password', Controllers::action('confirm_password', 'confirmPassword'))->name('confirmPassword');
-
     Route::get('/profile', Controllers::action('profile', 'show'))->name('pageProfile');
     Route::post('/profile', Controllers::action('profile', 'updateProfile'))->name('updateProfile');
     Route::get('/profile/email/confirm/{token}', Controllers::action('profile', 'confirmEmailChange'))->name('confirmEmailChange');

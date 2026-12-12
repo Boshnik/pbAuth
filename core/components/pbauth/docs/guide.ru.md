@@ -121,7 +121,6 @@ core/App/elements/auth/chunks/
     form.forgotPassword.tpl     «забыли пароль»
     form.resetPassword.tpl      ввод нового пароля по ссылке из письма
     form.changePassword.tpl     смена пароля в профиле
-    form.confirmPassword.tpl    подтверждение пароля
     form.resendVerification.tpl повторная отправка ссылки подтверждения
     form.twoFactorChallenge.tpl ввод кода при входе
     form.twoFactor.tpl          подключение и отключение кода в профиле
@@ -1154,7 +1153,7 @@ class RegisterController extends \Boshnik\PbAuth\Http\Controllers\Auth\RegisterC
 поэтому переопределяйте только то, что действительно нужно.
 
 Ключи в `controllers`: `login`, `register`, `profile`, `forgot_password`,
-`reset_password`, `change_password`, `confirm_password`, `auth` (последний —
+`reset_password`, `change_password`, `auth` (последний —
 подтверждение почты).
 
 ---
@@ -1185,7 +1184,6 @@ return [
         'forgot_password'  => 'form.forgotPassword',
         'reset_password'   => 'form.resetPassword',
         'change_password'  => 'form.changePassword',
-        'confirm_password' => 'form.confirmPassword',
         'resend_verification' => 'form.resendVerification',
         'profile'          => 'form.profile',
     ],
@@ -1280,7 +1278,6 @@ return [
 | `/register` | `pageRegister` | `register` |
 | `/forgot-password` | `pageForgotPassword` | `forgotPassword` |
 | `/reset-password/{token}` | `pageResetPassword` | `resetPassword` (форма шлётся на `/reset-password`) |
-| `/confirm-password` | `pageConfirmPassword` | `confirmPassword` |
 | `/resend-verification` | `pageResendVerification` | `resendVerification` |
 | `/two-factor` | `pageTwoFactorChallenge` | `twoFactorChallenge` |
 | `/profile/two-factor` | `pageTwoFactorSettings` | `twoFactorEnable` |

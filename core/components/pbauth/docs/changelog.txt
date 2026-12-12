@@ -53,8 +53,8 @@
    address is notified, the pending change can be cancelled
 
 ### Fixed
- - sign-in, the old password on change and password confirmation no longer
-   require 8 characters; the minimum stays on a new password
+ - sign-in and the old password on change no longer require 8 characters;
+   the minimum stays on a new password
  - sign-in with two-factor keeps "remember me", checks `allowed_ip` and
    `allowed_days` and fires `OnBeforeWebLogin` (which can refuse) and
    `OnWebLogin` like the MODX login processor
@@ -75,6 +75,12 @@
  - the code used to turn two-factor on is no longer accepted for sign-in
  - the manager's "Log in as user" link is built from `site_url`, so it works
    on a site in a subdirectory
+
+### Removed
+ - `ConfirmPasswordController`, routes `/confirm-password`
+   (`pageConfirmPassword`, `confirmPassword`), `form.confirmPassword.tpl`,
+   `forms.confirm_password`, `rules.confirm_password`,
+   `controllers.confirm_password` and its five `lang` keys
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

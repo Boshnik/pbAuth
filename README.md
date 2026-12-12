@@ -12,7 +12,7 @@ Login, registration, password recovery and user profile for sites built on
 ### Features
 
  - `/login`, `/register`, `/profile` answer right after install — no resources to create
- - password reset, password change, password confirmation before a risky action
+ - password reset and password change
  - sign in by username, e-mail or phone number
  - registration with e-mail confirmation, and resending the link when it was lost
  - user profile with editable fields and avatar upload

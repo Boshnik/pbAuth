@@ -2,7 +2,6 @@
 
 return [
     // Controllers
-    'user_confirm_password_success' => 'Your password has been confirmed.',
     'forgot_password_success' => 'If the address is registered and confirmed, we have sent a link to reset the password. Check your inbox and the spam folder.',
     'update_profile_success' => 'Profile successfully updated.',
     'register_error' => 'Could not register user.',
@@ -19,7 +18,6 @@ return [
     'profile_title' => 'Profile',
     'login_title' => 'Login',
     'forgot_password_title' => 'Forgot Password',
-    'confirm_password_title' => 'Confirm Password',
     'change_password_title' => 'Change Password',
 
     // Emails
@@ -64,9 +62,6 @@ return [
     'form_forgot_password_subtitle' => 'Enter your email to receive a password reset link',
     'form_forgot_password_submit' => 'Email password reset link',
     // form configrm password
-    'form_confirm_password_title' => 'Confirm password',
-    'form_confirm_password_subtitle' => 'This is a secure area of the application. Please confirm your password before continuing.',
-    'form_confirm_password_submit' => 'Confirm',
     // form change password
     'form_change_password_title' => 'Update password',
     'form_change_password_subtitle' => 'Ensure your account is using a long, random password to stay secure',
