@@ -27,11 +27,17 @@ Ext.onReady(function () {
         return;
     }
 
+    // Адрес сайта со слэшем на конце: сайт может жить в подкаталоге, и
+    // путь от корня домена тогда ведёт мимо него.
+    var siteUrl = function () {
+        return ((MODx.config && MODx.config.site_url) || '/').replace(/\/*$/, '/');
+    };
+
     // Метку выдаёт страница менеджера; без неё адрес отвечает 403, чтобы
     // вход под пользователем нельзя было подсунуть менеджеру ссылкой.
     var openImpersonate = function (id) {
         if (id && cfg.impersonateToken) {
-            window.open('/impersonate/' + id + '?token=' + encodeURIComponent(cfg.impersonateToken), '_blank');
+            window.open(siteUrl() + 'impersonate/' + encodeURIComponent(id) + '?token=' + encodeURIComponent(cfg.impersonateToken), '_blank');
         }
     };
 
@@ -53,11 +59,9 @@ Ext.onReady(function () {
             return url;
         }
 
-        // `\/*$` вместо `\/+$`: адрес сайта без слэша на конце иначе склеился бы
-        // с путём в «example.comusers/1».
-        var base = (MODx.config && MODx.config.site_url) || '/';
-
-        return base.replace(/\/*$/, '/') + url.replace(/^\/+/, '');
+        // siteUrl() добавляет слэш через `\/*$`, а не `\/+$`: адрес сайта без
+        // слэша на конце иначе склеился бы с путём в «example.comusers/1».
+        return siteUrl() + url.replace(/^\/+/, '');
     };
 
     var openUserPage = function (id, username) {

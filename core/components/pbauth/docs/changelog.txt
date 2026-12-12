@@ -73,6 +73,8 @@
  - replacing or deleting the profile photo removes the old file when it lies
    in the user's own `avatar_path` directory
  - the code used to turn two-factor on is no longer accepted for sign-in
+ - the manager's "Log in as user" link is built from `site_url`, so it works
+   on a site in a subdirectory
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

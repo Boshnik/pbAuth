@@ -73,6 +73,9 @@ check('контроллер пишет журнал менеджера', str_con
 check('страница менеджера отдаёт метку', str_contains($event, "'impersonateToken' =>"));
 check('кнопка только у sudo', str_contains($event, '$this->isSudo()'));
 check('кнопка открывает адрес с меткой', str_contains($js, "'?token=' + encodeURIComponent(cfg.impersonateToken)"));
+// Сайт в подкаталоге: адрес от корня домена (`'/impersonate/'`) вёл мимо него.
+check('адрес собирается от site_url', str_contains($js, "siteUrl() + 'impersonate/'") && str_contains($js, 'MODx.config.site_url'));
+check('адреса от корня домена нет', !str_contains($js, "'/impersonate/'"));
 
 echo PHP_EOL, $fail === 0 ? 'Все проверки прошли' : "Провалов: {$fail}", PHP_EOL;
 exit($fail === 0 ? 0 : 1);
