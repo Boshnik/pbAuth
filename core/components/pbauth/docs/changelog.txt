@@ -52,6 +52,11 @@
    (`email_change_ttl` = one day, `email_change_limit` = 5 an hour); the old
    address is notified, the pending change can be cancelled
 
+### Changed
+ - e-mail templates `email.verifyEmail`, `email.resetPassword`,
+   `email.confirmEmailChange`, `email.emailChangeRequested` take their texts
+   from `lang/*/auth.php` instead of `{switch $modx->config.cultureKey}`
+
 ### Fixed
  - a Telegram link no longer stores the widget signature `hash` in
    `pba_social_accounts.properties`; rows saved earlier keep it
@@ -120,6 +125,15 @@
    `two_factor_confirm_hint_code`, `two_factor_confirm_required`,
    `two_factor_code_required`, `two_factor_confirm_too_many`, new text of
    `two_factor_disable_hint` — a site with its own copies updates them by hand
+ - new keys `email_greeting`, `email_verify_text`, `email_verify_ignore`,
+   `email_reset_text`, `email_reset_ttl`, `email_reset_ignore`,
+   `email_change_confirm_text`, `email_change_confirm_ignore`,
+   `email_change_notice_text`, `email_change_notice_action`: a site with its own
+   `core/App/lang/*/auth.php` and stock e-mail templates adds them by hand,
+   otherwise the e-mails print the keys
+ - routes `pageConfirmPassword` and `confirmPassword` are gone: remove links to
+   them from site templates; an untouched `core/App/` copy of
+   `form.confirmPassword.tpl` is removed on upgrade, an edited one stays
 
 ## [1.1.1-pl] - 2026-10-14
 
