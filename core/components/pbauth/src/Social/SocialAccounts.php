@@ -69,7 +69,37 @@ class SocialAccounts
             $base = $provider . '_user';
         }
 
-        return static::freeUsername($base, static::takenUsernames($modx, $base));
+        $taken = static::takenUsernames($modx, $base);
+        $username = static::freeUsername($base, $taken);
+
+        // Среди не-ASCII логинов MySQL считает равными и буквы с диакритикой
+        // (`josé1` = `jose1`, сравнение ai_ci), а PHP — нет. Тогда найденное
+        // перепроверяется базой, как это делал прежний цикл.
+        if (!static::comparableInPhp($taken)) {
+            while ($modx->getCount(\modUser::class, ['username' => $username]) > 0) {
+                $taken[] = $username;
+                $username = static::freeUsername($base, $taken);
+            }
+        }
+
+        return $username;
+    }
+
+    /**
+     * Совпадает ли сравнение в PHP с MySQL: для одной латиницы (ASCII) —
+     * да, это просто «без учёта регистра».
+     *
+     * @param string[] $taken
+     */
+    public static function comparableInPhp(array $taken): bool
+    {
+        foreach ($taken as $name) {
+            if (preg_match('/[^\x00-\x7F]/', (string)$name)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

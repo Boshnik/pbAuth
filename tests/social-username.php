@@ -76,12 +76,20 @@ foreach ($cases as $name => [$base, $taken, $expected]) {
     check($name . ': как прежний цикл', $got === oldLoop($base, $taken));
 }
 
+echo PHP_EOL, '--- Когда сравнению в PHP верить нельзя ---', PHP_EOL;
+
+check('одна латиница - сравнение точное', SocialAccounts::comparableInPhp(['ivan', 'IVAN1', 'ivan_x', 'ivan.2']));
+check('пустой список - точное', SocialAccounts::comparableInPhp([]));
+check('диакритика - перепроверка базой', !SocialAccounts::comparableInPhp(['ivan', 'josé1']));
+check('кириллица - перепроверка базой', !SocialAccounts::comparableInPhp(['иван']));
+
 echo PHP_EOL, '--- Запрос ---', PHP_EOL;
 
 $code = (string) file_get_contents(__DIR__ . '/../core/components/pbauth/src/Social/SocialAccounts.php');
 check('цикла getObject() больше нет', !str_contains($code, 'getObject(\modUser::class'));
 check('LIKE экранирует _ и %', str_contains($code, "addcslashes(\$base, '\\\\%_') . '%'"));
-check('выбор по списку занятых', str_contains($code, 'static::freeUsername($base, static::takenUsernames($modx, $base))'));
+check('выбор по списку занятых', str_contains($code, '$username = static::freeUsername($base, $taken);'));
+check('не-ASCII - перепроверка getCount()', str_contains($code, 'if (!static::comparableInPhp($taken))') && str_contains($code, "getCount(\\modUser::class, ['username' => \$username])"));
 
 echo PHP_EOL, $fail === 0 ? 'Все проверки прошли' : "Провалов: {$fail}", PHP_EOL;
 exit($fail === 0 ? 0 : 1);
