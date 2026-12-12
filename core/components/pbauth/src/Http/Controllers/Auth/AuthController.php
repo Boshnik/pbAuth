@@ -167,6 +167,17 @@ class AuthController extends Controller
         return $prefix . ':' . sha1(mb_strtolower(trim($email), 'UTF-8'));
     }
 
+    /**
+     * Группы нового пользователя из `user_groups`: регистрация формой и
+     * регистрация через соцсеть.
+     */
+    protected function setUserGroups($user): void
+    {
+        foreach (Config::get('user_groups', []) as $group) {
+            $user->joinGroup($group);
+        }
+    }
+
     public function getContexts(): array
     {
         $addContexts = [];

@@ -152,13 +152,6 @@ class RegisterController extends AuthController
         return $limit > 0 && RateLimiter::tooManyAttempts($this->registerLimitKey($request), $limit);
     }
 
-    protected function setUserGroups($user): void
-    {
-        foreach (Config::get('user_groups', []) as $group) {
-            $user->joinGroup($group);
-        }
-    }
-
     /**
      * Адрес посетителя для `remoteip` - из Request::ip(), то есть с учётом
      * доверенных прокси PageBlocks, а не голый REMOTE_ADDR. Свойством, а не

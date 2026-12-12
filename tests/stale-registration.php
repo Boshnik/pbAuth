@@ -78,7 +78,7 @@ check('удаляет только по StaleRegistration::removable()', str_con
 check('вместе с привязками соцсетей', str_contains($register, 'AccountCleanup::forget('));
 
 $confirm = substr($social, (int) strpos($social, 'protected function confirmEmail('));
-$confirm = substr($confirm, 0, (int) strpos($confirm, 'protected function joinGroups('));
+$confirm = substr($confirm, 0, (int) strpos($confirm, 'protected function storeAvatar('));
 check('соцсеть: пароль меняется на случайный', str_contains($confirm, "\$user->set('password', bin2hex(random_bytes(16)))"));
 check('соцсеть: аккаунт помечен беспарольным', str_contains($confirm, 'SocialAccounts::markPasswordless($user)'));
 check('соцсеть: второй фактор выключен', str_contains($confirm, 'TwoFactor::disable($user)'));

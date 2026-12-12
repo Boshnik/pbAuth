@@ -316,7 +316,7 @@ class SocialController extends AuthController
 
         SocialAccounts::link((int)$user->id, $provider, $socialUser);
         SocialAccounts::markPasswordless($user);
-        $this->joinGroups($user);
+        $this->setUserGroups($user);
         $this->storeAvatar($user, $profile, $socialUser->avatar);
 
         Dispatcher::fire(Dispatcher::AFTER_REGISTER, [
@@ -406,13 +406,6 @@ class SocialController extends AuthController
 
         $profile->set('photo', $photo);
         $profile->save();
-    }
-
-    protected function joinGroups($user): void
-    {
-        foreach (Config::get('user_groups', []) as $group) {
-            $user->joinGroup($group);
-        }
     }
 
     /**

@@ -85,6 +85,8 @@
    site keeps its row
  - `AuthController::$modxVersion` and the MODX 2 processor paths:
    `getProccesorPath()` returns the MODX 3 path
+ - `SocialController::joinGroups()`: both registrations call
+   `AuthController::setUserGroups()`
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
