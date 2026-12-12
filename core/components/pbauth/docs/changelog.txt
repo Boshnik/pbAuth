@@ -56,6 +56,9 @@
  - e-mail templates `email.verifyEmail`, `email.resetPassword`,
    `email.confirmEmailChange`, `email.emailChangeRequested` take their texts
    from `lang/*/auth.php` instead of `{switch $modx->config.cultureKey}`
+ - the `pba_user_state` row is read once per request;
+   `UserState::flush()` clears what was read, for cron and tests
+ - regenerating backup codes writes only the code list
 
 ### Fixed
  - a Telegram link no longer stores the widget signature `hash` in

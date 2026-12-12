@@ -19,10 +19,20 @@ use Illuminate\Database\Capsule\Manager as DB;
  * Изменения, где важна гонка, — условные: интервал TOTP и резервный код
  * принимаются, только если строка в базе всё ещё такая, какой её прочитали.
  * Иначе два параллельных запроса с одним и тем же кодом прошли бы оба.
+ *
+ * Прочитанная строка запоминается до конца процесса: страница второго фактора
+ * и проверка кода спрашивают её по три-четыре раза, а «один вход» — на каждом
+ * запросе сайта. Любая запись через этот класс запись пользователя забывает,
+ * в том числе условная, которая ничего не изменила. Решение о приёме кода
+ * по-прежнему принимает условный UPDATE, а не запомненное значение. Между
+ * запросами ничего не хранится; долгим процессам (крон) — flush().
  */
 class UserState
 {
     public const TABLE = 'pba_user_state';
+
+    /** @var array<int, array|false> строка или false — строки нет */
+    protected static $rows = [];
 
     /**
      * Строка состояния или null, если её нет.
@@ -33,9 +43,26 @@ class UserState
             return null;
         }
 
-        $row = static::query()->where('user_id', $userId)->first();
+        if (!array_key_exists($userId, static::$rows)) {
+            $row = static::query()->where('user_id', $userId)->first();
+            static::$rows[$userId] = $row ? (array)$row : false;
+        }
 
-        return $row ? (array)$row : null;
+        return static::$rows[$userId] ?: null;
+    }
+
+    /**
+     * Забывает прочитанное: одного пользователя или всех.
+     */
+    public static function flush(?int $userId = null): void
+    {
+        if ($userId === null) {
+            static::$rows = [];
+
+            return;
+        }
+
+        unset(static::$rows[$userId]);
     }
 
     /* ------------------------------------------------------------------ */
@@ -69,11 +96,7 @@ class UserState
     {
         if ($state === null) {
             // Выключать нечего — строку ради этого не заводим.
-            if (!static::row($userId)) {
-                return;
-            }
-
-            static::update($userId, [
+            static::updateExisting($userId, [
                 'totp_secret' => null,
                 'totp_enabled' => 0,
                 'totp_confirmed_at' => 0,
@@ -99,6 +122,8 @@ class UserState
      */
     public static function advanceCounter(int $userId, int $counter): bool
     {
+        static::flush($userId);
+
         return static::query()
             ->where('user_id', $userId)
             ->whereNotNull('totp_secret')
@@ -112,10 +137,28 @@ class UserState
      */
     public static function replaceCodes(int $userId, array $expected, array $codes): bool
     {
+        static::flush($userId);
+
         return static::query()
             ->where('user_id', $userId)
             ->whereNotNull('totp_secret')
             ->where('backup_codes', static::encodeCodes($expected))
+            ->update(['backup_codes' => static::encodeCodes($codes)]) === 1;
+    }
+
+    /**
+     * Новый список резервных кодов взамен прежнего, только если проверка
+     * включена. Остальное состояние не трогается: записанное целиком из
+     * прочитанного, оно вернуло бы интервал TOTP, принятый с тех пор другим
+     * запросом, или включило бы проверку, выключенную тем временем.
+     */
+    public static function resetCodes(int $userId, array $codes): bool
+    {
+        static::flush($userId);
+
+        return static::query()
+            ->where('user_id', $userId)
+            ->whereNotNull('totp_secret')
             ->update(['backup_codes' => static::encodeCodes($codes)]) === 1;
     }
 
@@ -164,11 +207,13 @@ class UserState
 
     public static function setSocialOnly(int $userId, bool $value): void
     {
-        if (!$value && !static::row($userId)) {
+        if (!$value) {
+            static::updateExisting($userId, ['social_only' => 0]);
+
             return;
         }
 
-        static::update($userId, ['social_only' => $value ? 1 : 0]);
+        static::update($userId, ['social_only' => 1]);
     }
 
     /* ------------------------------------------------------------------ */
@@ -190,11 +235,7 @@ class UserState
 
     public static function cancelEmailChange(int $userId): void
     {
-        if (!static::row($userId)) {
-            return;
-        }
-
-        static::update($userId, static::noPendingEmail());
+        static::updateExisting($userId, static::noPendingEmail());
     }
 
     /**
@@ -218,6 +259,8 @@ class UserState
      */
     public static function takeEmailChange(int $userId, string $tokenHash): bool
     {
+        static::flush($userId);
+
         return $userId > 0 && $tokenHash !== '' && static::query()
             ->where('user_id', $userId)
             ->where('pending_email_token', $tokenHash)
@@ -240,6 +283,8 @@ class UserState
      */
     public static function forget(int $userId): void
     {
+        static::flush($userId);
+
         if ($userId > 0) {
             static::query()->where('user_id', $userId)->delete();
         }
@@ -267,7 +312,22 @@ class UserState
             return;
         }
 
+        static::flush($userId);
         static::query()->insertOrIgnore(['user_id' => $userId]);
+        static::query()->where('user_id', $userId)->update($values);
+    }
+
+    /**
+     * Запись только в существующую строку: нет строки — нечего и менять.
+     * Без чтения перед записью — его ответ мог устареть.
+     */
+    protected static function updateExisting(int $userId, array $values): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+
+        static::flush($userId);
         static::query()->where('user_id', $userId)->update($values);
     }
 

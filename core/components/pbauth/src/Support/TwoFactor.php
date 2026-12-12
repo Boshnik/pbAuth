@@ -83,14 +83,15 @@ class TwoFactor
      */
     public static function regenerateBackupCodes($user, int $count = 8): array
     {
-        $state = static::state($user);
-        if (!$state) {
+        $id = static::userId($user);
+        if (!$id || !static::state($user)) {
             return [];
         }
 
         $codes = static::generateBackupCodes($count);
-        $state['backup'] = array_map([static::class, 'hashCode'], $codes);
-        static::write($user, $state);
+        if (!UserState::resetCodes($id, array_map([static::class, 'hashCode'], $codes))) {
+            return [];
+        }
 
         return $codes;
     }
