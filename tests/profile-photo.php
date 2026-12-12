@@ -114,7 +114,10 @@ check(
 // Ни одна ветвь не читает присланный `photo`.
 check(
     'контроллер не читает присланный photo',
-    !preg_match("~(input|get|post)\(\s*'photo'~", $controller),
+    // Читать сохранённый путь профиля можно и нужно - по нему удаляется
+    // прежний файл; нельзя брать путь из запроса.
+    !preg_match("~\\\$request->(input|get|post|all)\(\s*'photo'~", $controller)
+        && !preg_match("~\\\$request->photo\b~", $controller),
     'путь снова берётся из запроса'
 );
 
