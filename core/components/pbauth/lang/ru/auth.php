@@ -153,6 +153,10 @@ return [
     'social_link' => 'Привязать',
     'social_unlink' => 'Отвязать',
 
+    // account
+    'account_blocked' => 'Аккаунт заблокирован.',
+    'account_inactive' => 'Аккаунт не активирован.',
+
     // single session
     'session_taken_over' => 'Вы вышли из аккаунта: под этим логином вошли с другого устройства.',
 ];

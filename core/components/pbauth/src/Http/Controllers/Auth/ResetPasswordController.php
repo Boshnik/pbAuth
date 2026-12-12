@@ -6,19 +6,14 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\ResetToken;
+use Boshnik\PbAuth\Support\SingleSession;
 
 class ResetPasswordController extends AuthController
 {
     public function show(string $token)
     {
-        if (!$user = $this->modx->getObject($this->userClassKey, ['remote_key' => $token])) {
-            return redirect(route('pageForgotPassword'));
-        }
-
-        $data = json_decode($user->remote_data ?: '{}', true);
-        $expires = $data['expires'] ?? 0;
-
-        if ($expires < time()) {
+        if (!$this->findUserByToken($token)) {
             return redirect(route('pageForgotPassword'));
         }
 
@@ -32,13 +27,33 @@ class ResetPasswordController extends AuthController
     {
         $request->validate(Config::rules('reset_password'));
 
-        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => $request->token]);
+        $user = $this->findUserByToken((string)$request->token);
         if (!$user) {
             return response()->error(lang('auth.invalid_token'));
         }
 
+        // Токен гасится вместе со сменой пароля, до входа: ссылка из письма
+        // срабатывает один раз, даже если дальше вход не состоится.
         $user->set('password', $request->password);
+        $user->set('remote_key', null);
+        $user->set('remote_data', null);
         $user->save();
+
+        // Пароль задан осознанно — значит пользователь больше не заперт в
+        // соцсети и может отвязать последнюю.
+        SocialAccounts::markPasswordless($user, false);
+
+        Dispatcher::fire(Dispatcher::AFTER_RESET_PASSWORD, ['user' => $user]);
+
+        // Ссылка из письма доказывает доступ к почте, а не к телефону: второй
+        // фактор сброс пароля не отменяет.
+        if ($this->requiresTwoFactor($user)) {
+            if ($this->loginDenial($user) !== null) {
+                return response()->error(lang('auth.account_blocked'));
+            }
+
+            return response()->success('', $this->beginTwoFactor($user, $this->redirectTo('reset_password')));
+        }
 
         $response = $this->modx->runProcessor($this->getProccesorPath('login'), [
             'username' => $user->username,
@@ -52,12 +67,28 @@ class ResetPasswordController extends AuthController
             return $this->getProcessorError($response);
         }
 
-        // Пароль задан осознанно — значит пользователь больше не заперт в
-        // соцсети и может отвязать последнюю.
-        SocialAccounts::markPasswordless($user, false);
-
-        Dispatcher::fire(Dispatcher::AFTER_RESET_PASSWORD, ['user' => $user]);
+        // Процессор MODX про наш учёт сессий не знает — закрепляем сами.
+        SingleSession::claim($user);
 
         return response()->success('', $this->redirectTo('reset_password'));
+    }
+
+    /**
+     * Пользователь, чей `remote_key` годится как токен сброса: найден, активен
+     * и срок ссылки не вышел (см. ResetToken). Токен подтверждения почты лежит
+     * в том же поле, но без срока, и сюда не проходит.
+     */
+    protected function findUserByToken(string $token)
+    {
+        if ($token === '') {
+            return null;
+        }
+
+        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => $token]);
+        if (!$user || !ResetToken::usable((bool)$user->get('active'), $user->get('remote_data'), time())) {
+            return null;
+        }
+
+        return $user;
     }
 }

@@ -153,6 +153,10 @@ return [
     'social_link' => 'Прив’язати',
     'social_unlink' => 'Відв’язати',
 
+    // account
+    'account_blocked' => 'Обліковий запис заблоковано.',
+    'account_inactive' => 'Обліковий запис не активовано.',
+
     // single session
     'session_taken_over' => 'Вас вийшло з акаунта: під цим логіном увійшли з іншого пристрою.',
 ];

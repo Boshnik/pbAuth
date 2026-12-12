@@ -6,7 +6,6 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\SingleSession;
-use Boshnik\PbAuth\Support\TwoFactor;
 
 class LoginController extends AuthController
 {
@@ -35,7 +34,7 @@ class LoginController extends AuthController
             $request->username = $user->username;
         }
 
-        if (Config::get('two_factor_enabled', true) && TwoFactor::isEnabled($user)) {
+        if ($this->requiresTwoFactor($user)) {
             return $this->startTwoFactorChallenge($user, $request);
         }
 
@@ -80,43 +79,96 @@ class LoginController extends AuthController
     }
 
     /**
-     * Пароль верный, но нужен ещё код: сессию не открываем.
+     * Нужен ещё код: сессию не открываем.
      *
-     * Процессор входа MODX здесь не годится — он сразу логинит. Поэтому пароль
-     * сверяем сами и проверяем то же, что проверил бы он: активен ли аккаунт и
-     * не заблокирован ли. В сессии остаётся только id и срок ожидания; ни пароля,
-     * ни открытого контекста до верного кода.
+     * Процессор входа MODX здесь не годится — он сразу логинит. Поэтому то, что
+     * сделал бы он, повторяем сами и в том же порядке (`Security/Login.php`):
+     * сначала блокировка и активность, потом пароль, а неверный пароль идёт в
+     * `failedlogincount`, иначе у аккаунта со вторым фактором пароль можно
+     * было бы перебирать без блокировки. В сессии остаётся только id и срок
+     * ожидания; ни пароля, ни открытого контекста до верного кода.
      */
     protected function startTwoFactorChallenge($user, Request $request)
     {
-        if (!$user->passwordMatches($request->password)) {
+        $this->modx->lexicon->load('core:login');
+
+        if ($error = $this->checkIsBlocked($user)) {
             return response()->error('', [
-                'password' => $this->modx->lexicon('user_err_password'),
+                'username' => $error,
             ]);
         }
 
-        if (!$user->get('active')) {
+        if (!$user->passwordMatches($request->password)) {
+            $this->failedLogin($user);
+
             return response()->error('', [
-                'username' => $this->modx->lexicon('user_err_not_activated'),
+                'password' => $this->modx->lexicon('login_username_password_incorrect'),
             ]);
+        }
+
+        return response()->success('', $this->beginTwoFactor($user, $this->loginRedirect($request)));
+    }
+
+    /**
+     * Копия `checkIsBlocked()` процессора входа MODX вместе с его побочными
+     * действиями: по достижении `failed_login_attempts` блокирует на
+     * `blocked_minutes`, истёкшую временную блокировку снимает.
+     */
+    protected function checkIsBlocked($user)
+    {
+        if (!$user->get('active')) {
+            return $this->modx->lexicon('login_user_inactive');
         }
 
         $profile = $user->getOne('Profile');
-        $blockedUntil = (int)($profile ? $profile->get('blockeduntil') : 0);
-        if ($profile && ($profile->get('blocked') || ($blockedUntil && $blockedUntil > time()))) {
-            return response()->error('', [
-                'username' => $this->modx->lexicon('login_blocked'),
-            ]);
+        if (!$profile) {
+            return false;
         }
 
-        $_SESSION[TwoFactorController::PENDING] = [
-            'id' => $user->get('id'),
-            'expires' => time() + (int)Config::get('two_factor_challenge_ttl', 300),
-            'attempts' => 0,
-            'redirect' => $this->loginRedirect($request),
-        ];
+        $maxAttempts = (int)$this->modx->getOption('failed_login_attempts');
+        if ($maxAttempts > 0 && (int)$profile->get('failedlogincount') >= $maxAttempts) {
+            $profile->set('failedlogincount', 0);
+            $profile->set('blocked', 1);
+            $profile->set('blockeduntil', time() + (60 * (int)$this->modx->getOption('blocked_minutes')));
+            $profile->save();
 
-        return response()->success('', route('pageTwoFactorChallenge'));
+            return $this->modx->lexicon('login_blocked_too_many_attempts');
+        }
+
+        if ($profile->get('blocked')) {
+            if ($profile->get('blockeduntil') > time()) {
+                return $this->modx->lexicon('login_blocked_error');
+            } elseif ($profile->get('blockeduntil') != 0) {
+                $profile->set('failedlogincount', 0);
+                $profile->set('blocked', 0);
+                $profile->save();
+            }
+
+            return $this->modx->lexicon('login_blocked_admin');
+        }
+
+        if ($profile->get('blockedafter') > 0 && $profile->get('blockedafter') < time()) {
+            $profile->set('failedlogincount', 0);
+            $profile->set('blocked', 1);
+            $profile->save();
+
+            return $this->modx->lexicon('login_blocked_error');
+        }
+
+        return false;
+    }
+
+    protected function failedLogin($user): void
+    {
+        $profile = $user->getOne('Profile');
+        if (!$profile) {
+            return;
+        }
+
+        $profile->set('failedlogincount', (int)$profile->get('failedlogincount') + 1);
+        $profile->save();
+
+        $_SESSION['login_failed'] = (int)($_SESSION['login_failed'] ?? 0) + 1;
     }
 
     public function logout()
@@ -131,8 +183,8 @@ class LoginController extends AuthController
 
     /**
      * Форма может попросить вернуть пользователя туда, откуда его завернули на
-     * вход. Принимается только путь внутри сайта — со схемой, хостом или
-     * протокол-относительным `//host` форма стала бы открытым редиректом.
+     * вход. Принимается только путь внутри сайта (см. SafeRedirect), иначе
+     * форма стала бы открытым редиректом.
      */
     protected function loginRedirect(Request $request): string
     {
@@ -143,11 +195,6 @@ class LoginController extends AuthController
             return $default;
         }
 
-        $target = trim((string)$request->get($param, ''));
-        if ($target === '' || str_starts_with($target, '//') || preg_match('#^[a-z][a-z0-9+.-]*:#i', $target)) {
-            return $default;
-        }
-
-        return '/' . ltrim($target, '/');
+        return $this->safeRedirect($request->get($param, '')) ?: $default;
     }
 }

@@ -5,8 +5,12 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PbAuth\Social\DriverRegistry;
+use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\SafeRedirect;
 use Boshnik\PbAuth\Support\SingleSession;
+use Boshnik\PbAuth\Support\SocialState;
+use Boshnik\PbAuth\Support\TwoFactor;
 use PageBlocks\App\Http\Controllers\Controller;
 
 class AuthController extends Controller
@@ -84,12 +88,17 @@ class AuthController extends Controller
 
         foreach (DriverRegistry::available() as $key => $driver) {
             $config = Config::get("social.providers.$key", []);
+            $callback = rtrim(MODX_SITE_URL, '/') . '/auth/' . $key . '/callback';
+            if (!$driver->isRedirectBased()) {
+                $callback .= '?state=' . SocialState::issue();
+            }
+
             $providers[$key] = [
                 'key' => $key,
                 'title' => lang("auth.social_$key"),
                 'redirect' => $driver->isRedirectBased(),
                 'url' => route('socialRedirect', ['provider' => $key]),
-                'callback' => rtrim(MODX_SITE_URL, '/') . '/auth/' . $key . '/callback',
+                'callback' => $callback,
                 'bot_name' => $config['bot_name'] ?? '',
             ];
         }
@@ -100,6 +109,24 @@ class AuthController extends Controller
     protected function redirectTo(string $action, string $default = '/'): string
     {
         return Config::get("redirects.$action", $default);
+    }
+
+    /**
+     * Адрес возврата, присланный извне: путь внутри сайта или пустая строка.
+     * Правило — в SafeRedirect::path().
+     */
+    protected function safeRedirect($target): string
+    {
+        return SafeRedirect::path($target);
+    }
+
+    /**
+     * Почему этому пользователю нельзя открыть сессию: AccountAccess::INACTIVE,
+     * AccountAccess::BLOCKED или null, если можно.
+     */
+    protected function loginDenial($user, bool $requireActive = true): ?string
+    {
+        return AccountAccess::check($user, $requireActive);
     }
 
     public function getContexts(): array
@@ -129,9 +156,19 @@ class AuthController extends Controller
      * пользователя. Процессор входа тут не подходит — им пользуются те места,
      * где пароля на руках уже нет: подтверждение почты, второй фактор, вход
      * менеджера под чужой учётной записью.
+     *
+     * Неактивному и заблокированному сессию не открывает. Вызывающий проверяет
+     * это заранее через loginDenial() и сам решает, что ответить; здесь —
+     * страховка на случай, если проверку забудут.
      */
     protected function authenticate($user): void
     {
+        if ($this->loginDenial($user) !== null) {
+            $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] Отказано в сессии неактивному или заблокированному пользователю ' . (int)($user->id ?? 0));
+
+            return;
+        }
+
         $defaultContext = $this->modx->context->key ?? 'web';
 
         $user->addSessionContext($defaultContext);
@@ -143,6 +180,26 @@ class AuthController extends Controller
         SingleSession::claim($user);
     }
 
+    protected function requiresTwoFactor($user): bool
+    {
+        return Config::get('two_factor_enabled', true) && TwoFactor::isEnabled($user);
+    }
+
+    /**
+     * Заводит ожидание второго фактора вместо сессии и отдаёт адрес страницы
+     * ввода кода. В сессии остаются только id и срок ожидания.
+     */
+    protected function beginTwoFactor($user, string $redirect): string
+    {
+        $_SESSION[TwoFactorController::PENDING] = [
+            'id' => $user->get('id'),
+            'expires' => time() + (int)Config::get('two_factor_challenge_ttl', 300),
+            'redirect' => $redirect ?: $this->redirectTo('login'),
+        ];
+
+        return route('pageTwoFactorChallenge');
+    }
+
     public function verifyEmail(string $token)
     {
         if (!$user = $this->modx->getObject($this->userClassKey, ['remote_key' => $token])) {
@@ -150,6 +207,10 @@ class AuthController extends Controller
         }
 
         if ($user->active) {
+            return redirect(route('login'));
+        }
+
+        if ($this->loginDenial($user, false) !== null) {
             return redirect(route('login'));
         }
 

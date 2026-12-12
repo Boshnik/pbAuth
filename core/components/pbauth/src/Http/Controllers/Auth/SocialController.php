@@ -8,8 +8,9 @@ use Boshnik\PbAuth\Models\PbaSocialAccount;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Social\SocialUser;
+use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
-use Boshnik\PbAuth\Support\TwoFactor;
+use Boshnik\PbAuth\Support\SocialState;
 
 /**
  * Вход и регистрация через сторонние службы.
@@ -62,20 +63,35 @@ class SocialController extends AuthController
         $driver = $this->driver($provider);
         $params = $request->all();
 
-        $pending = $_SESSION[static::STATE] ?? null;
-        unset($_SESSION[static::STATE]);
-
-        // У провайдеров с перенаправлением проверяем метку: без неё чужой сайт
-        // мог бы подсунуть свой код авторизации и привязать свой аккаунт к
-        // сессии нашего пользователя. Telegram метки не использует — там
-        // подлинность даёт подпись самих данных.
+        // Без метки, привязанной к сессии, чужой сайт мог бы подсунуть свой код
+        // авторизации или свои подписанные данные Telegram и привязать свой
+        // аккаунт к сессии нашего пользователя. У провайдеров с
+        // перенаправлением метка одноразовая и выдаётся при уходе к ним; у
+        // Telegram подпись доказывает только, что данные выдал Telegram, а
+        // метку выдаёт страница с виджетом (см. SocialState).
         if ($driver->isRedirectBased()) {
+            $pending = $_SESSION[static::STATE] ?? null;
+            unset($_SESSION[static::STATE]);
+
             if (!is_array($pending)
                 || ($pending['expires'] ?? 0) < time()
                 || ($pending['provider'] ?? '') !== $provider
                 || !hash_equals((string)($pending['state'] ?? ''), (string)($params['state'] ?? ''))
             ) {
                 return $this->fail('auth.social_state_error');
+            }
+        } else {
+            if (!SocialState::verify($params['state'] ?? null)) {
+                return $this->fail('auth.social_state_error');
+            }
+
+            // Слот перенаправления здесь нужен только ради адреса возврата,
+            // если человек пришёл через `/auth/telegram?redirect=…`.
+            $pending = $_SESSION[static::STATE] ?? null;
+            if (is_array($pending) && ($pending['provider'] ?? '') === $provider && ($pending['expires'] ?? 0) >= time()) {
+                unset($_SESSION[static::STATE]);
+            } else {
+                $pending = null;
             }
         }
 
@@ -335,18 +351,23 @@ class SocialController extends AuthController
     /**
      * Второй фактор соцсеть не отменяет: она доказывает владение аккаунтом у
      * провайдера, а не то, что телефон на месте.
+     *
+     * Блокировку и активность — тоже. Неактивен обычно тот, кто завёлся
+     * соцсетью с набранной руками почтой и ещё не открыл письмо: ему
+     * напоминаем про письмо, а не впускаем.
      */
     protected function signIn($user, string $redirect)
     {
-        if (Config::get('two_factor_enabled', true) && TwoFactor::isEnabled($user)) {
-            $_SESSION[TwoFactorController::PENDING] = [
-                'id' => $user->get('id'),
-                'expires' => time() + (int)Config::get('two_factor_challenge_ttl', 300),
-                'attempts' => 0,
-                'redirect' => $redirect ?: $this->redirectTo('login'),
-            ];
+        if ($denial = $this->loginDenial($user)) {
+            if ($denial === AccountAccess::BLOCKED) {
+                return $this->fail('auth.account_blocked');
+            }
 
-            return redirect(route('pageTwoFactorChallenge'));
+            return $this->fail($user->get('remote_key') ? 'auth.social_confirm_email' : 'auth.account_inactive');
+        }
+
+        if ($this->requiresTwoFactor($user)) {
+            return redirect($this->beginTwoFactor($user, $redirect));
         }
 
         $this->authenticate($user);
@@ -405,17 +426,6 @@ class SocialController extends AuthController
         }
 
         return $pending;
-    }
-
-    protected function safeRedirect(?string $target): string
-    {
-        $target = trim((string)$target);
-
-        if ($target === '' || str_starts_with($target, '//') || preg_match('#^[a-z][a-z0-9+.-]*:#i', $target)) {
-            return '';
-        }
-
-        return '/' . ltrim($target, '/');
     }
 
     /**

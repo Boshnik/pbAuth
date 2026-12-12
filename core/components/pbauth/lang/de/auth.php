@@ -153,6 +153,10 @@ return [
     'social_link' => 'Verknüpfen',
     'social_unlink' => 'Trennen',
 
+    // account
+    'account_blocked' => 'Dieses Konto ist gesperrt.',
+    'account_inactive' => 'Dieses Konto ist nicht aktiviert.',
+
     // single session
     'session_taken_over' => 'Sie wurden abgemeldet: dasselbe Konto wurde anderswo angemeldet.',
 ];

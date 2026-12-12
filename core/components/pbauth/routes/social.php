@@ -13,8 +13,8 @@ Route::get('/auth/{provider}/callback', Controllers::action('social', 'callback'
     ->where(['provider' => '[a-z0-9_]+'])
     ->name('socialCallback');
 
-// Telegram возвращает данные тем же способом, что и остальные, но без метки
-// состояния — подлинность подтверждает подпись самих данных.
+// Telegram возвращает данные тем же способом, что и остальные. Метку состояния
+// ему выдаёт страница с виджетом в адресе возврата (см. SocialState).
 Route::post('/auth/{provider}/callback', Controllers::action('social', 'callback'))
     ->where(['provider' => '[a-z0-9_]+'])
     ->name('socialCallbackPost');

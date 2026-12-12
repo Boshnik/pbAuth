@@ -153,6 +153,10 @@ return [
     'social_link' => 'Link',
     'social_unlink' => 'Unlink',
 
+    // account
+    'account_blocked' => 'This account is blocked.',
+    'account_inactive' => 'This account is not activated.',
+
     // single session
     'session_taken_over' => 'You have been signed out: the same account was used to sign in elsewhere.',
 ];

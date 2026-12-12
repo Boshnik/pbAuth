@@ -1,5 +1,27 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+ - Telegram sign-in and linking require a session-bound `state`
+ - a password reset link works once, expires on submit as well, and is not
+   accepted in place of an e-mail confirmation link
+ - a password reset no longer bypasses two-factor and claims the single session
+ - inactive and blocked accounts are refused on every sign-in path: e-mail
+   confirmation, two-factor, social sign-in, impersonation
+ - wrong two-factor codes are counted per account, not per session (new
+   `two_factor_lockout` setting)
+ - a wrong password on an account with two-factor counts towards
+   `failed_login_attempts` and blocks like the MODX login
+ - the return address after sign-in accepts only a local path: `/\host`,
+   `\/host` and control characters are rejected
+
+### Upgrading
+ - new keys `account_blocked` and `account_inactive` in `lang/*/auth.php`: a site
+   that edited its copy in `core/App/lang/` adds them by hand
+ - a return address without a leading `/` (`profile`) now falls back to the
+   default redirect instead of becoming `/profile`
+
 ## [1.1.1-pl] - 2026-10-14
 
 ### Security

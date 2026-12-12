@@ -796,7 +796,8 @@ push-уведомление. Никакой службы отправки под
 'two_factor_enabled'       => true,  // общий выключатель
 'two_factor_window'        => 1,     // сколько соседних 30-секундных интервалов принимать
 'two_factor_challenge_ttl' => 300,   // секунд между паролем и кодом
-'two_factor_attempts'      => 5,     // неверных кодов до сброса; 0 — без предела
+'two_factor_attempts'      => 5,     // неверных кодов на аккаунт до блокировки ввода; 0 — без предела
+'two_factor_lockout'       => 900,   // на сколько секунд закрывать ввод кода после промахов
 'two_factor_backup_codes'  => 8,     // сколько резервных кодов выдавать
 'two_factor_issuer'        => '',    // чьё имя покажет приложение; пусто — название сайта
 ```
@@ -1116,6 +1117,7 @@ return [
     'two_factor_window'        => 1,
     'two_factor_challenge_ttl' => 300,
     'two_factor_attempts'      => 5,
+    'two_factor_lockout'       => 900,
     'two_factor_backup_codes'  => 8,
     'two_factor_issuer'        => '',
 

@@ -40,8 +40,7 @@ class ImpersonateController extends AuthController
 
         // Заблокированные и неактивированные аккаунты не открываем: под ними и
         // сам пользователь войти не может.
-        $profile = $target->getOne('Profile');
-        if (!$target->get('active') || ($profile && $profile->get('blocked'))) {
+        if ($this->loginDenial($target) !== null) {
             abort(403, lang('auth.impersonate_blocked'));
         }
 

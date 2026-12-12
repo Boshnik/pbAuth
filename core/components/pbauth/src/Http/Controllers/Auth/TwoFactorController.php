@@ -3,7 +3,9 @@
 namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PageBlocks\Http\Request;
+use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Totp;
 use Boshnik\PbAuth\Support\TwoFactor;
@@ -45,13 +47,6 @@ class TwoFactorController extends AuthController
 
         $request->validate(Config::rules('two_factor_challenge'));
 
-        $maxAttempts = (int)Config::get('two_factor_attempts', 5);
-        if ($maxAttempts > 0 && $pending['attempts'] >= $maxAttempts) {
-            $this->forget(static::PENDING);
-
-            return response()->error(lang('auth.two_factor_too_many'), [], 429);
-        }
-
         $user = $this->modx->getObject($this->userClassKey, (int)$pending['id']);
         if (!$user) {
             $this->forget(static::PENDING);
@@ -59,13 +54,36 @@ class TwoFactorController extends AuthController
             return response()->error(lang('auth.two_factor_expired'), [], 419);
         }
 
-        if (!TwoFactor::verify($user, $request->code, (int)Config::get('two_factor_window', 1))) {
-            $_SESSION[static::PENDING]['attempts'] = $pending['attempts'] + 1;
+        if ($denial = $this->loginDenial($user)) {
+            $this->forget(static::PENDING);
 
+            return response()->error(lang($denial === AccountAccess::BLOCKED ? 'auth.account_blocked' : 'auth.account_inactive'), [], 403);
+        }
+
+        // Счётчик по пользователю, а не по сессии: новая сессия иначе давала
+        // бы новые попытки. Попытка засчитывается до сверки — так параллельные
+        // запросы не проскочат предел, и резервные коды считаются наравне с
+        // кодами приложения. Верный код счётчик сбрасывает.
+        $maxAttempts = (int)Config::get('two_factor_attempts', 5);
+        $attemptsKey = static::attemptsKey($user);
+        if ($maxAttempts > 0) {
+            $lockout = max(1, (int)Config::get('two_factor_lockout', 900));
+            if (RateLimiter::tooManyAttempts($attemptsKey, $maxAttempts)
+                || RateLimiter::hit($attemptsKey, $lockout) > $maxAttempts
+            ) {
+                $this->forget(static::PENDING);
+
+                return response()->error(lang('auth.two_factor_too_many'), [], 429);
+            }
+        }
+
+        if (!TwoFactor::verify($user, $request->code, (int)Config::get('two_factor_window', 1))) {
             return response()->error('', [
                 'code' => lang('auth.two_factor_invalid'),
             ]);
         }
+
+        RateLimiter::clear($attemptsKey);
 
         $this->forget(static::PENDING);
         $this->authenticate($user);
@@ -73,6 +91,11 @@ class TwoFactorController extends AuthController
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'two_factor' => true]);
 
         return response()->success('', $pending['redirect'] ?: $this->redirectTo('login'));
+    }
+
+    protected static function attemptsKey($user): string
+    {
+        return 'pbauth_2fa:' . (int)$user->get('id');
     }
 
     /* ------------------------------------------------------------------ */
@@ -215,8 +238,6 @@ class TwoFactorController extends AuthController
 
             return null;
         }
-
-        $pending['attempts'] = (int)($pending['attempts'] ?? 0);
 
         return $pending;
     }
