@@ -32,9 +32,14 @@ class SocialAccounts
         return $id > 0 && UserState::socialOnly($id);
     }
 
-    public static function link(int $userId, string $provider, SocialUser $socialUser): PbaSocialAccount
+    /**
+     * `$account` — привязка этой пары (провайдер, id), если вызывающий её уже
+     * нашёл: искать второй раз незачем.
+     */
+    public static function link(int $userId, string $provider, SocialUser $socialUser, ?PbaSocialAccount $account = null): PbaSocialAccount
     {
-        $account = PbaSocialAccount::findAccount($provider, $socialUser->id)
+        $account = $account
+            ?: PbaSocialAccount::findAccount($provider, $socialUser->id)
             ?: new PbaSocialAccount(['provider' => $provider, 'provider_id' => $socialUser->id]);
 
         $account->fill([

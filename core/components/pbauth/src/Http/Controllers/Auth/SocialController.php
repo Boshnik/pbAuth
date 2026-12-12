@@ -127,7 +127,7 @@ class SocialController extends AuthController
                 return $this->fail('auth.social_failed');
             }
 
-            SocialAccounts::link((int)$user->id, $provider, $socialUser);
+            SocialAccounts::link((int)$user->id, $provider, $socialUser, $account);
             $this->confirmEmail($user, $socialUser, $provider);
 
             return $current ? $this->done('auth.social_linked', $redirect) : $this->signIn($user, $redirect);
