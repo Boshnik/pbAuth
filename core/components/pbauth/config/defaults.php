@@ -168,6 +168,12 @@ return [
     // ведёт на страницу повторной отправки; повторная отправка выдаёт новую.
     'verify_email_ttl' => 259200,
 
+    // Смена почты в профиле: новый адрес ждёт подтверждения ссылкой, ушедшей
+    // на него. Срок ссылки (сутки) и сколько писем со ссылкой можно запросить
+    // за час одному пользователю (0 — без ограничения).
+    'email_change_ttl' => 86400,
+    'email_change_limit' => 5,
+
     // Пределы частоты. Счётчики атомарные (RateLimiter PageBlocks), окно
     // отсчитывается от первой попытки. 0 — без ограничения.
     //
@@ -253,6 +259,7 @@ return [
         Dispatcher::AFTER_LOGIN => [],
         Dispatcher::AFTER_LOGOUT => [],
         Dispatcher::AFTER_PROFILE_UPDATE => [],
+        Dispatcher::AFTER_EMAIL_CHANGE => [],
         Dispatcher::AFTER_VERIFY_EMAIL => [],
         Dispatcher::AFTER_RESET_PASSWORD => [],
         Dispatcher::AFTER_CHANGE_PASSWORD => [],

@@ -48,6 +48,9 @@
    requests
  - removing a user deletes their `pba_user_state` row and social links
    (`OnUserRemove`)
+ - a new e-mail in the profile is applied only from the link sent to it
+   (`email_change_ttl` = one day, `email_change_limit` = 5 an hour); the old
+   address is notified, the pending change can be cancelled
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
@@ -61,6 +64,11 @@
    `extended` (rollback moves it back); run it right after the files, before
    that sign-in with two-factor fails
  - attach `OnUserRemove` to the pbAuth plugin when updating by copying files
+ - migration `add_pending_email_to_pba_user_state`; new routes
+   `confirmEmailChange`, `cancelEmailChange`, event `AFTER_EMAIL_CHANGE`, e-mails
+   `email.confirmEmailChange.tpl`, `email.emailChangeRequested.tpl` and `email_*`
+   keys in `lang/*/auth.php`; `form.profile.tpl` shows `$email_change` — a site
+   with its own copies adds them by hand
  - code that writes `remote_key` itself must store `Support\Token::hash()`;
    reset links issued before the update stop working (they live one hour),
    confirmation links issued before it keep working without a deadline

@@ -4,8 +4,12 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PbAuth\Models\PbaSocialAccount;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\EmailChange;
+use Boshnik\PbAuth\Support\Token;
+use Boshnik\PbAuth\Support\UserState;
 
 class ProfileController extends AuthController
 {
@@ -16,6 +20,9 @@ class ProfileController extends AuthController
             // Какие сети уже привязаны — чтобы чанк показал «отвязать» вместо
             // «привязать». Ключ провайдера => true.
             'social_linked' => $this->linkedProviders(),
+            // Новый адрес, ждущий подтверждения, и исход перехода по ссылке.
+            // Сайт, рисующий форму сам, берёт то же из EmailChange::status().
+            'email_change' => EmailChange::status((int)($this->modx->user->id ?? 0)),
         ]);
     }
 
@@ -104,6 +111,19 @@ class ProfileController extends AuthController
             $validated['photo'] = '';
         }
 
+        // Новая почта в профиль сразу не пишется: она ждёт подтверждения
+        // ссылкой, ушедшей на неё. Остальные поля формы сохраняются как обычно.
+        $requestedEmail = '';
+        if (array_key_exists('email', $validated)
+            && EmailChange::differs((string)$profile->get('email'), (string)$validated['email'])) {
+            $requestedEmail = trim((string)$validated['email']);
+            $validated['email'] = $profile->get('email');
+
+            if ($error = $this->emailChangeDenial($requestedEmail, (int)$user->id)) {
+                return $error;
+            }
+        }
+
         $user->fromArray($validated);
         $profile->fromArray($validated);
 
@@ -125,6 +145,175 @@ class ProfileController extends AuthController
             'validated' => $validated,
         ]);
 
+        if ($requestedEmail !== '') {
+            $this->requestEmailChange($user, $profile, $requestedEmail);
+
+            // Через перезагрузку: форма должна показать ожидающий адрес, а в
+            // поле вернуть прежний — новый ещё не принят.
+            EmailChange::flash('success', $this->withEmail('auth.email_change_sent', $requestedEmail));
+
+            return response()->success('', route('pageProfile'));
+        }
+
         return response()->success(lang('auth.update_profile_success'));
+    }
+
+    /**
+     * Отказ в смене почты или null. Занятость проверяется и здесь, и при
+     * подтверждении: за сутки адрес мог занять кто-то другой.
+     */
+    protected function emailChangeDenial(string $email, int $userId)
+    {
+        if ($this->emailTaken($email, $userId)) {
+            return response()->error('', ['email' => lang('auth.email_taken')]);
+        }
+
+        // Тот же адрес уже ждёт — новое письмо не шлём: форма возвращает
+        // введённое, и каждое сохранение прочих полей иначе слало бы ссылку
+        // заново, обесценивая предыдущую.
+        $pending = EmailChange::pending(UserState::row($userId), time());
+        if ($pending && strcasecmp($pending['email'], $email) === 0) {
+            return null;
+        }
+
+        $limit = (int)Config::get('email_change_limit', 5);
+        if ($limit > 0 && $this->throttled('pbauth_email_change:' . $userId, $limit, 3600)) {
+            return response()->error(lang('auth.email_change_rate_limited'), [], 429);
+        }
+
+        return null;
+    }
+
+    /**
+     * Занят ли адрес другим живым аккаунтом. Профиль без пользователя остался
+     * от удалённого аккаунта и адрес не держит.
+     */
+    protected function emailTaken(string $email, int $userId): bool
+    {
+        $profiles = $this->modx->getIterator($this->profileClassKey, [
+            'email' => $email,
+            'internalKey:!=' => $userId,
+        ]);
+
+        foreach ($profiles as $profile) {
+            if ($profile->getOne('User')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function requestEmailChange($user, $profile, string $email): void
+    {
+        $userId = (int)$user->id;
+        $pending = EmailChange::pending(UserState::row($userId), time());
+        if ($pending && strcasecmp($pending['email'], $email) === 0) {
+            return;
+        }
+
+        $token = Token::generate();
+        $ttl = EmailChange::ttl(Config::get('email_change_ttl', EmailChange::DEFAULT_TTL));
+        UserState::requestEmailChange($userId, $email, Token::hash($token), time() + $ttl);
+
+        $data = [
+            'username' => (string)$user->get('username'),
+            'email' => $email,
+            'old_email' => (string)$profile->get('email'),
+            'confirmUrl' => MODX_SITE_URL . 'profile/email/confirm/' . $token,
+            'profileUrl' => MODX_SITE_URL . 'profile',
+        ];
+
+        Mail::to($email)
+            ->subject(lang('auth.email_change_subject'))
+            ->view('file:auth/chunks/email.confirmEmailChange', $data)
+            ->send();
+
+        // Владелец прежнего адреса должен узнать о попытке: если менял не он,
+        // у него есть сутки, чтобы войти и отменить.
+        $oldEmail = filter_var($data['old_email'], FILTER_VALIDATE_EMAIL);
+        if ($oldEmail) {
+            Mail::to($oldEmail)
+                ->subject(lang('auth.email_change_notice_subject'))
+                ->view('file:auth/chunks/email.emailChangeRequested', $data)
+                ->send();
+        }
+    }
+
+    /**
+     * Переход по ссылке из письма. Ссылка одноразовая и годится только в
+     * сессии того, кто запросил смену.
+     */
+    public function confirmEmailChange(string $token)
+    {
+        $user = $this->modx->user;
+        $userId = (int)($user->id ?? 0);
+        $hash = Token::wellFormed($token) ? Token::hash($token) : '';
+        $row = $hash !== '' ? UserState::findEmailChange($hash) : null;
+
+        $state = EmailChange::check($row, $userId, time());
+
+        if ($state === EmailChange::EXPIRED) {
+            UserState::takeEmailChange($userId, $hash);
+            EmailChange::flash('error', lang('auth.email_change_expired'));
+
+            return redirect(route('pageProfile'));
+        }
+
+        if ($state !== EmailChange::VALID) {
+            EmailChange::flash('error', lang('auth.email_change_invalid'));
+
+            return redirect(route('pageProfile'));
+        }
+
+        $email = trim((string)$row['pending_email']);
+
+        if ($this->emailTaken($email, $userId)) {
+            UserState::takeEmailChange($userId, $hash);
+            EmailChange::flash('error', lang('auth.email_taken'));
+
+            return redirect(route('pageProfile'));
+        }
+
+        // Забрать запрос до записи: второй переход по той же ссылке, пришедший
+        // одновременно, сюда уже не пройдёт.
+        if (!UserState::takeEmailChange($userId, $hash)) {
+            EmailChange::flash('error', lang('auth.email_change_invalid'));
+
+            return redirect(route('pageProfile'));
+        }
+
+        $profile = $user->getOne('Profile');
+        $oldEmail = (string)$profile->get('email');
+        $profile->set('email', $email);
+        $profile->save();
+
+        Dispatcher::fire(Dispatcher::AFTER_EMAIL_CHANGE, [
+            'user' => $user,
+            'profile' => $profile,
+            'old_email' => $oldEmail,
+            'email' => $email,
+        ]);
+
+        EmailChange::flash('success', $this->withEmail('auth.email_change_done', $email));
+
+        return redirect(route('pageProfile'));
+    }
+
+    public function cancelEmailChange()
+    {
+        UserState::cancelEmailChange((int)($this->modx->user->id ?? 0));
+        EmailChange::flash('success', lang('auth.email_change_cancelled'));
+
+        return response()->success('', route('pageProfile'));
+    }
+
+    /**
+     * Текст с адресом — для сообщения в сессии. Шаблон печатает его через
+     * `|escape`, поэтому адрес здесь не экранируется.
+     */
+    protected function withEmail(string $key, string $email): string
+    {
+        return lang($key, ['email' => $email]);
     }
 }

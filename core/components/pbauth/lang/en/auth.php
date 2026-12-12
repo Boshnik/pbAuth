@@ -171,4 +171,17 @@ return [
 
     // подтверждение почты: срок ссылки
     'verify_email_expired' => 'The confirmation link has expired. Enter your e-mail address and we will send a new one.',
+
+    // смена почты с подтверждением
+    'email_taken' => 'This e-mail address is already used by another account.',
+    'email_change_sent' => 'Profile saved. We have sent an email to :email — the address will change once you follow the link in it.',
+    'email_change_pending' => 'Awaiting confirmation: :email. Your current address stays until the link in the email is opened.',
+    'email_change_cancel' => 'Cancel email change',
+    'email_change_cancelled' => 'The email change has been cancelled.',
+    'email_change_done' => 'Your email address has been changed to :email.',
+    'email_change_expired' => 'The email change link has expired. Enter the new address in your profile again.',
+    'email_change_invalid' => 'The email change link is not valid: it has already been used, replaced by a newer one or belongs to another account.',
+    'email_change_rate_limited' => 'Too many email change requests. Please try again later.',
+    'email_change_subject' => 'Confirm your new email address',
+    'email_change_notice_subject' => 'An account email change was requested',
 ];

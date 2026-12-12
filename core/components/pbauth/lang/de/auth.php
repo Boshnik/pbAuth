@@ -171,4 +171,17 @@ return [
 
     // подтверждение почты: срок ссылки
     'verify_email_expired' => 'Der Bestätigungslink ist abgelaufen. Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen einen neuen.',
+
+    // смена почты с подтверждением
+    'email_taken' => 'Diese E-Mail-Adresse wird bereits von einem anderen Konto verwendet.',
+    'email_change_sent' => 'Profil gespeichert. Wir haben eine E-Mail an :email gesendet — die Adresse wird geändert, sobald Sie den Link darin öffnen.',
+    'email_change_pending' => 'Wartet auf Bestätigung: :email. Bis der Link in der E-Mail geöffnet wird, bleibt die bisherige Adresse.',
+    'email_change_cancel' => 'Änderung der E-Mail-Adresse abbrechen',
+    'email_change_cancelled' => 'Die Änderung der E-Mail-Adresse wurde abgebrochen.',
+    'email_change_done' => 'Ihre E-Mail-Adresse wurde in :email geändert.',
+    'email_change_expired' => 'Der Link zur Änderung der E-Mail-Adresse ist abgelaufen. Geben Sie die neue Adresse erneut im Profil ein.',
+    'email_change_invalid' => 'Der Link zur Änderung der E-Mail-Adresse ist ungültig: Er wurde bereits verwendet, durch einen neueren ersetzt oder gehört zu einem anderen Konto.',
+    'email_change_rate_limited' => 'Zu viele Anfragen zur Änderung der E-Mail-Adresse. Bitte versuchen Sie es später erneut.',
+    'email_change_subject' => 'Bestätigen Sie Ihre neue E-Mail-Adresse',
+    'email_change_notice_subject' => 'Änderung der E-Mail-Adresse Ihres Kontos angefordert',
 ];

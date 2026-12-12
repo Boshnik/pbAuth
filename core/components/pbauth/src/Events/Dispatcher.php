@@ -22,6 +22,7 @@ class Dispatcher
     public const AFTER_LOGIN = 'pbAuthAfterLogin';
     public const AFTER_LOGOUT = 'pbAuthAfterLogout';
     public const AFTER_PROFILE_UPDATE = 'pbAuthAfterProfileUpdate';
+    public const AFTER_EMAIL_CHANGE = 'pbAuthAfterEmailChange';
     public const AFTER_VERIFY_EMAIL = 'pbAuthAfterVerifyEmail';
     public const AFTER_RESET_PASSWORD = 'pbAuthAfterResetPassword';
     public const AFTER_CHANGE_PASSWORD = 'pbAuthAfterChangePassword';

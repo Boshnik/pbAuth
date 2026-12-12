@@ -172,6 +172,68 @@ class UserState
     }
 
     /* ------------------------------------------------------------------ */
+    /* Смена почты                                                         */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Откладывает новый адрес до подтверждения. Прежний запрос, если был,
+     * заменяется: годна только последняя ссылка.
+     */
+    public static function requestEmailChange(int $userId, string $email, string $tokenHash, int $expires): void
+    {
+        static::update($userId, [
+            'pending_email' => $email,
+            'pending_email_token' => $tokenHash,
+            'pending_email_expires' => max(0, $expires),
+        ]);
+    }
+
+    public static function cancelEmailChange(int $userId): void
+    {
+        if (!static::row($userId)) {
+            return;
+        }
+
+        static::update($userId, static::noPendingEmail());
+    }
+
+    /**
+     * Строка, ожидающая подтверждения по этому хешу, или null.
+     */
+    public static function findEmailChange(string $tokenHash): ?array
+    {
+        if ($tokenHash === '') {
+            return null;
+        }
+
+        $row = static::query()->where('pending_email_token', $tokenHash)->first();
+
+        return $row ? (array)$row : null;
+    }
+
+    /**
+     * Снимает запрос, только если в базе всё ещё этот токен. true — запрос
+     * забрал именно этот вызов: два перехода по одной ссылке не применят
+     * смену дважды, а новая ссылка, выданная тем временем, не пропадёт.
+     */
+    public static function takeEmailChange(int $userId, string $tokenHash): bool
+    {
+        return $userId > 0 && $tokenHash !== '' && static::query()
+            ->where('user_id', $userId)
+            ->where('pending_email_token', $tokenHash)
+            ->update(static::noPendingEmail()) === 1;
+    }
+
+    protected static function noPendingEmail(): array
+    {
+        return [
+            'pending_email' => null,
+            'pending_email_token' => null,
+            'pending_email_expires' => 0,
+        ];
+    }
+
+    /* ------------------------------------------------------------------ */
 
     /**
      * Удаляет строку пользователя: после удаления аккаунта.

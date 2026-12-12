@@ -186,6 +186,29 @@ core/App/elements/auth/chunks/
 MODX хранит оба одноразовых ключа в одном поле `remote_key`, и если бы формы
 пересекались, выданная ссылка убивала бы предыдущую.
 
+### Смена почты в профиле
+
+Новый адрес из формы профиля сразу не применяется. Профиль сохраняется, а на
+новый адрес уходит письмо со ссылкой; на прежний — уведомление «запрошена смена
+почты». Почта меняется, только когда владелец нового адреса перейдёт по ссылке,
+будучи в аккаунте. Пока ссылка не открыта, в профиле видно, какой адрес ждёт
+подтверждения, и смену можно отменить.
+
+Ссылка живёт сутки и одноразовая; новая заявка заменяет прежнюю. Занятость
+адреса проверяется дважды — при заявке и при переходе по ссылке. В базе ожидание
+лежит в `pba_user_state` (адрес, sha256 токена, срок).
+
+```php
+'email_change_ttl'   => 86400,   // секунд
+'email_change_limit' => 5,       // писем со ссылкой одному пользователю в час, 0 — без ограничения
+```
+
+Шаблоны писем — `email.confirmEmailChange.tpl` (на новый адрес) и
+`email.emailChangeRequested.tpl` (на прежний). Своей форме профиля ожидание и
+исход перехода по ссылке отдаёт `Boshnik\PbAuth\Support\EmailChange::status($userId)`;
+поставочная форма получает то же переменной `$email_change`. Отмена —
+POST на `{route 'cancelEmailChange'}` с `_token`.
+
 ### Использовать свой шаблон вместо поставочного
 
 Если у вас уже есть свой шаблон страницы и поставочный не нужен — не правьте
@@ -526,6 +549,7 @@ Dispatcher::AFTER_REGISTER => [
 | пользователь вошёл | `Dispatcher::AFTER_LOGIN` | `user` |
 | пользователь вышел | `Dispatcher::AFTER_LOGOUT` | `user` |
 | профиль сохранён | `Dispatcher::AFTER_PROFILE_UPDATE` | `user`, `profile`, `validated` |
+| почта сменена по ссылке из письма | `Dispatcher::AFTER_EMAIL_CHANGE` | `user`, `profile`, `old_email`, `email` |
 | почта подтверждена по ссылке из письма | `Dispatcher::AFTER_VERIFY_EMAIL` | `user` |
 | пароль восстановлен по ссылке | `Dispatcher::AFTER_RESET_PASSWORD` | `user` |
 | пароль изменён в профиле | `Dispatcher::AFTER_CHANGE_PASSWORD` | `user` |
@@ -1187,6 +1211,11 @@ return [
     // Сколько секунд живёт ссылка подтверждения почты
     'verify_email_ttl' => 259200,
 
+    // Смена почты в профиле: срок ссылки и сколько писем со ссылкой
+    // одному пользователю в час (0 — без ограничения)
+    'email_change_ttl'   => 86400,
+    'email_change_limit' => 5,
+
     // Сколько повторных отправок ссылки на один адрес в час. 0 — без ограничения
     'resend_verification_limit' => 3,
     // И сколько таких запросов с одного IP в час
@@ -1245,6 +1274,8 @@ return [
 | `/auth-email` | `pageSocialEmail` | `socialEmail` |
 | `/profile/social/{provider}/unlink` | — | `socialUnlink` |
 | `/profile` | `pageProfile` | `updateProfile` |
+| `/profile/email/confirm/{token}` | `confirmEmailChange` | — |
+| `/profile/email/cancel` | — | `cancelEmailChange` |
 | `/profile/password` | `pageChangePassword` | `changePassword` |
 | `/logout` | `logout` | — |
 | `/verify-email/{token}` | `verifyEmail` | — |
