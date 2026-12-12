@@ -1,0 +1,216 @@
+<?php
+
+namespace Boshnik\PbAuth\Support;
+
+use Illuminate\Database\Capsule\Manager as DB;
+
+/**
+ * Единственное место, которое читает и пишет `pba_user_state`.
+ *
+ * Здесь лежит служебное состояние pbAuth у пользователя: второй фактор,
+ * закреплённая сессия, признак «вошёл только соцсетью». Раньше всё это жило
+ * в `modx_user_attributes.extended` под ключом `pbauth`, было видно в
+ * менеджере и откатывалось сохранением давно открытой формы пользователя.
+ * Переносит миграция `10000000000001_create_pba_user_state_table`.
+ *
+ * Мимо моделей, через построитель запросов: строка пишется при каждом входе,
+ * а BaseModel PageBlocks на каждой записи сбрасывает кэш ответов.
+ *
+ * Изменения, где важна гонка, — условные: интервал TOTP и резервный код
+ * принимаются, только если строка в базе всё ещё такая, какой её прочитали.
+ * Иначе два параллельных запроса с одним и тем же кодом прошли бы оба.
+ */
+class UserState
+{
+    public const TABLE = 'pba_user_state';
+
+    /**
+     * Строка состояния или null, если её нет.
+     */
+    public static function row(int $userId): ?array
+    {
+        if ($userId <= 0) {
+            return null;
+        }
+
+        $row = static::query()->where('user_id', $userId)->first();
+
+        return $row ? (array)$row : null;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Второй фактор                                                       */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Состояние TOTP в прежнем виде (`secret`, `enabled`, `confirmed_at`,
+     * `last_counter`, `backup`) или пустой массив.
+     */
+    public static function totp(int $userId): array
+    {
+        $row = static::row($userId);
+        if (!$row || empty($row['totp_secret'])) {
+            return [];
+        }
+
+        return [
+            'secret' => (string)$row['totp_secret'],
+            'enabled' => (bool)$row['totp_enabled'],
+            'confirmed_at' => (int)$row['totp_confirmed_at'],
+            'last_counter' => (int)$row['totp_last_counter'],
+            'backup' => static::decodeCodes($row['backup_codes'] ?? null),
+        ];
+    }
+
+    /**
+     * Записывает состояние TOTP целиком; null — выключить и забыть секрет.
+     */
+    public static function saveTotp(int $userId, ?array $state): void
+    {
+        if ($state === null) {
+            // Выключать нечего — строку ради этого не заводим.
+            if (!static::row($userId)) {
+                return;
+            }
+
+            static::update($userId, [
+                'totp_secret' => null,
+                'totp_enabled' => 0,
+                'totp_confirmed_at' => 0,
+                'totp_last_counter' => 0,
+                'backup_codes' => null,
+            ]);
+
+            return;
+        }
+
+        static::update($userId, [
+            'totp_secret' => (string)($state['secret'] ?? ''),
+            'totp_enabled' => !empty($state['enabled']) ? 1 : 0,
+            'totp_confirmed_at' => max(0, (int)($state['confirmed_at'] ?? 0)),
+            'totp_last_counter' => max(0, (int)($state['last_counter'] ?? 0)),
+            'backup_codes' => static::encodeCodes((array)($state['backup'] ?? [])),
+        ]);
+    }
+
+    /**
+     * Принимает интервал TOTP, только если он новее записанного. true — этот
+     * запрос интервал и занял; false — его уже принял кто-то другой.
+     */
+    public static function advanceCounter(int $userId, int $counter): bool
+    {
+        return static::query()
+            ->where('user_id', $userId)
+            ->whereNotNull('totp_secret')
+            ->where('totp_last_counter', '<', $counter)
+            ->update(['totp_last_counter' => $counter]) === 1;
+    }
+
+    /**
+     * Заменяет список резервных кодов, только если в базе всё ещё `$expected`.
+     * true — замена прошла: использованный код вычеркнул именно этот запрос.
+     */
+    public static function replaceCodes(int $userId, array $expected, array $codes): bool
+    {
+        return static::query()
+            ->where('user_id', $userId)
+            ->whereNotNull('totp_secret')
+            ->where('backup_codes', static::encodeCodes($expected))
+            ->update(['backup_codes' => static::encodeCodes($codes)]) === 1;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Один вход на учётную запись                                         */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Хеш закреплённой сессии или пустая строка.
+     */
+    public static function sessionHash(int $userId): string
+    {
+        return (string)(static::row($userId)['session_hash'] ?? '');
+    }
+
+    /**
+     * Закрепляет сессию. В базе — sha256 идентификатора: сам идентификатор —
+     * это ключ к чужой сессии, хранить его рядом с пользователем незачем.
+     */
+    public static function claimSession(int $userId, string $sessionId): void
+    {
+        static::update($userId, ['session_hash' => $sessionId !== '' ? static::hashSession($sessionId) : null]);
+    }
+
+    public static function hashSession(string $sessionId): string
+    {
+        return hash('sha256', $sessionId);
+    }
+
+    /**
+     * Совпадает ли сессия с закреплённой хешем.
+     */
+    public static function sessionMatches(string $storedHash, string $sessionId): bool
+    {
+        return $storedHash !== '' && $sessionId !== '' && hash_equals($storedHash, static::hashSession($sessionId));
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Вход только через соцсеть                                           */
+    /* ------------------------------------------------------------------ */
+
+    public static function socialOnly(int $userId): bool
+    {
+        return !empty(static::row($userId)['social_only']);
+    }
+
+    public static function setSocialOnly(int $userId, bool $value): void
+    {
+        if (!$value && !static::row($userId)) {
+            return;
+        }
+
+        static::update($userId, ['social_only' => $value ? 1 : 0]);
+    }
+
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Удаляет строку пользователя: после удаления аккаунта.
+     */
+    public static function forget(int $userId): void
+    {
+        if ($userId > 0) {
+            static::query()->where('user_id', $userId)->delete();
+        }
+    }
+
+    public static function encodeCodes(array $codes): string
+    {
+        return json_encode(array_values(array_filter($codes, 'is_string')));
+    }
+
+    public static function decodeCodes($value): array
+    {
+        $codes = is_string($value) ? json_decode($value, true) : null;
+
+        return is_array($codes) ? array_values(array_filter($codes, 'is_string')) : [];
+    }
+
+    /**
+     * Строка создаётся при первой записи. `insertOrIgnore` — чтобы два
+     * параллельных первых входа не уронили друг друга дублем ключа.
+     */
+    protected static function update(int $userId, array $values): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+
+        static::query()->insertOrIgnore(['user_id' => $userId]);
+        static::query()->where('user_id', $userId)->update($values);
+    }
+
+    protected static function query()
+    {
+        return DB::table(static::TABLE);
+    }
+}

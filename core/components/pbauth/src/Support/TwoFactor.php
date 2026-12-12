@@ -5,9 +5,10 @@ namespace Boshnik\PbAuth\Support;
 /**
  * Состояние двухфакторной проверки у пользователя.
  *
- * Хранится в `modx_user_attributes.extended` — своей таблицы компоненту для
- * этого не нужно. Всё лежит под ключом `pbauth`, чтобы не столкнуться с полями,
- * которые сайт кладёт в `extended` сам.
+ * Хранится в `pba_user_state` (Support\UserState), а не в `extended`: там его
+ * было видно в менеджере, и сохранение давно открытой формы пользователя
+ * откатывало его. Константа KEY осталась для совместимости — так назывался
+ * ключ в `extended`.
  */
 class TwoFactor
 {
@@ -15,17 +16,9 @@ class TwoFactor
 
     public static function state($user): array
     {
-        $profile = static::profile($user);
-        if (!$profile) {
-            return [];
-        }
+        $id = static::userId($user);
 
-        $extended = $profile->get('extended');
-        if (!is_array($extended)) {
-            $extended = json_decode((string)$extended, true) ?: [];
-        }
-
-        return $extended[static::KEY]['totp'] ?? [];
+        return $id ? UserState::totp($id) : [];
     }
 
     public static function isEnabled($user): bool
@@ -87,24 +80,24 @@ class TwoFactor
      */
     public static function verify($user, string $code, int $window = 1): bool
     {
-        $state = static::state($user);
+        $id = static::userId($user);
+        $state = $id ? UserState::totp($id) : [];
         if (empty($state['secret'])) {
             return false;
         }
 
+        // Интервал занимается условным UPDATE: два параллельных запроса с одним
+        // кодом не пройдут оба, хотя прочитали одно и то же.
         $counter = Totp::verify($state['secret'], $code, $window);
         if ($counter !== null) {
             if ($counter <= (int)($state['last_counter'] ?? 0)) {
                 return false;
             }
 
-            $state['last_counter'] = $counter;
-            static::write($user, $state);
-
-            return true;
+            return UserState::advanceCounter($id, $counter);
         }
 
-        return static::consumeBackupCode($user, $code, $state);
+        return static::consumeBackupCode($id, $code, $state);
     }
 
     public static function backupCodesLeft($user): int
@@ -112,28 +105,31 @@ class TwoFactor
         return count(static::state($user)['backup'] ?? []);
     }
 
-    protected static function consumeBackupCode($user, string $code, array $state): bool
+    /**
+     * Вычёркивает резервный код условным UPDATE: список меняется, только если
+     * в базе он всё ещё тот, что прочитан. Проиграл гонку — код уже потрачен
+     * параллельным запросом, и этот запрос его не принимает.
+     */
+    protected static function consumeBackupCode(int $userId, string $code, array $state): bool
     {
         $hash = static::hashCode($code);
+        $stored = $state['backup'] ?? [];
         $remaining = [];
         $used = false;
 
-        foreach ($state['backup'] ?? [] as $stored) {
-            if (!$used && hash_equals($stored, $hash)) {
+        foreach ($stored as $item) {
+            if (!$used && hash_equals($item, $hash)) {
                 $used = true;
                 continue;
             }
-            $remaining[] = $stored;
+            $remaining[] = $item;
         }
 
         if (!$used) {
             return false;
         }
 
-        $state['backup'] = $remaining;
-        static::write($user, $state);
-
-        return true;
+        return UserState::replaceCodes($userId, $stored, $remaining);
     }
 
     /**
@@ -170,31 +166,14 @@ class TwoFactor
 
     protected static function write($user, ?array $state): void
     {
-        $profile = static::profile($user);
-        if (!$profile) {
-            return;
+        $id = static::userId($user);
+        if ($id) {
+            UserState::saveTotp($id, $state);
         }
-
-        $extended = $profile->get('extended');
-        if (!is_array($extended)) {
-            $extended = json_decode((string)$extended, true) ?: [];
-        }
-
-        if ($state === null) {
-            unset($extended[static::KEY]['totp']);
-            if (empty($extended[static::KEY])) {
-                unset($extended[static::KEY]);
-            }
-        } else {
-            $extended[static::KEY]['totp'] = $state;
-        }
-
-        $profile->set('extended', $extended);
-        $profile->save();
     }
 
-    protected static function profile($user)
+    protected static function userId($user): int
     {
-        return $user ? $user->getOne('Profile') : null;
+        return $user ? (int)$user->get('id') : 0;
     }
 }

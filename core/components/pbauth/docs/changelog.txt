@@ -42,6 +42,12 @@
    activating it
  - registering with the login or e-mail of an unconfirmed account whose
    confirmation link has expired removes that account with its social links
+ - two-factor state, the single-session id (now stored hashed) and the
+   social-only flag moved from `extended` to the new table `pba_user_state`;
+   a TOTP interval and a backup code are accepted once even under parallel
+   requests
+ - removing a user deletes their `pba_user_state` row and social links
+   (`OnUserRemove`)
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
@@ -51,6 +57,10 @@
  - a hand-written `/impersonate/{id}` link without `?token=` answers 403
  - new key `verify_email_expired`; `form.resendVerification.tpl` shows
    `$notice_message` — a site with its own copy adds it by hand
+ - migration `create_pba_user_state_table` moves the `pbauth` key out of
+   `extended` (rollback moves it back); run it right after the files, before
+   that sign-in with two-factor fails
+ - attach `OnUserRemove` to the pbAuth plugin when updating by copying files
  - code that writes `remote_key` itself must store `Support\Token::hash()`;
    reset links issued before the update stop working (they live one hour),
    confirmation links issued before it keep working without a deadline

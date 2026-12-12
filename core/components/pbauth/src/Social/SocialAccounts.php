@@ -3,7 +3,7 @@
 namespace Boshnik\PbAuth\Social;
 
 use Boshnik\PbAuth\Models\PbaSocialAccount;
-use Boshnik\PbAuth\Support\TwoFactor;
+use Boshnik\PbAuth\Support\UserState;
 
 /**
  * Привязки соцсетей и заведение пользователей по ним.
@@ -19,42 +19,17 @@ class SocialAccounts
      */
     public static function markPasswordless($user, bool $value = true): void
     {
-        $profile = $user ? $user->getOne('Profile') : null;
-        if (!$profile) {
-            return;
+        $id = $user ? (int)$user->get('id') : 0;
+        if ($id > 0) {
+            UserState::setSocialOnly($id, $value);
         }
-
-        $extended = $profile->get('extended');
-        if (!is_array($extended)) {
-            $extended = json_decode((string)$extended, true) ?: [];
-        }
-
-        if ($value) {
-            $extended[TwoFactor::KEY]['social_only'] = true;
-        } else {
-            unset($extended[TwoFactor::KEY]['social_only']);
-            if (empty($extended[TwoFactor::KEY])) {
-                unset($extended[TwoFactor::KEY]);
-            }
-        }
-
-        $profile->set('extended', $extended);
-        $profile->save();
     }
 
     public static function isPasswordless($user): bool
     {
-        $profile = $user ? $user->getOne('Profile') : null;
-        if (!$profile) {
-            return false;
-        }
+        $id = $user ? (int)$user->get('id') : 0;
 
-        $extended = $profile->get('extended');
-        if (!is_array($extended)) {
-            $extended = json_decode((string)$extended, true) ?: [];
-        }
-
-        return !empty($extended[TwoFactor::KEY]['social_only']);
+        return $id > 0 && UserState::socialOnly($id);
     }
 
     public static function link(int $userId, string $provider, SocialUser $socialUser): PbaSocialAccount

@@ -8,8 +8,8 @@ namespace Boshnik\PbAuth\Support;
  * Зачем: логин и пароль от платного аккаунта иначе передают по кругу, и вместо
  * десяти подписок сайт получает одну на десятерых.
  *
- * Как: при входе запоминаем идентификатор сессии, а на каждом запросе сверяем
- * его с текущим. Не совпал — значит этой сессии уже нашлась замена, и её
+ * Как: при входе запоминаем хеш идентификатора сессии (Support\UserState), а
+ * на каждом запросе сверяем его с хешем текущего. Не совпал — значит этой сессии уже нашлась замена, и её
  * закрываем. Никаких попыток дотянуться до чужой сессии и убить её на месте:
  * хранилище сессий бывает разное (файлы, база, redis), а так работает везде.
  */
@@ -20,8 +20,6 @@ class SingleSession
 
     /** Флаг для страницы входа: «вас выкинуло, потому что вошли в другом месте». */
     public const KICKED = 'pbauth.session_kicked';
-
-    protected const FIELD = 'session';
 
     public static function enabled(): bool
     {
@@ -37,7 +35,7 @@ class SingleSession
             return;
         }
 
-        static::write($user, session_id());
+        UserState::claimSession((int)$user->get('id'), (string)session_id());
     }
 
     /**
@@ -86,16 +84,17 @@ class SingleSession
             return;
         }
 
-        $claimed = static::read($user);
+        $userId = (int)$user->get('id');
+        $claimed = UserState::sessionHash($userId);
         // Пусто — значит вход был ещё до включения проверки. Не выкидываем, а
         // тихо закрепляем: иначе включение настройки разом выбросило бы всех.
         if ($claimed === '') {
-            static::write($user, session_id());
+            UserState::claimSession($userId, (string)session_id());
 
             return;
         }
 
-        if ($claimed === session_id()) {
+        if (UserState::sessionMatches($claimed, (string)session_id())) {
             return;
         }
 
@@ -116,41 +115,5 @@ class SingleSession
         }
 
         $_SESSION[static::KICKED] = true;
-    }
-
-    protected static function read($user): string
-    {
-        $extended = static::extended($user);
-
-        return (string)($extended[TwoFactor::KEY][static::FIELD] ?? '');
-    }
-
-    protected static function write($user, string $sessionId): void
-    {
-        $profile = $user->getOne('Profile');
-        if (!$profile) {
-            return;
-        }
-
-        $extended = static::extended($user);
-        $extended[TwoFactor::KEY][static::FIELD] = $sessionId;
-
-        $profile->set('extended', $extended);
-        $profile->save();
-    }
-
-    protected static function extended($user): array
-    {
-        $profile = $user->getOne('Profile');
-        if (!$profile) {
-            return [];
-        }
-
-        $extended = $profile->get('extended');
-        if (!is_array($extended)) {
-            $extended = json_decode((string)$extended, true) ?: [];
-        }
-
-        return $extended;
     }
 }
