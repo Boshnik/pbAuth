@@ -39,7 +39,12 @@ return [
         'login' => [
             'honeypot' => 'empty',
             'username' => 'required|string',
-            'password' => 'required|string|min:8',
+            // Без `min`: длину задаёт правило нового пароля, а здесь сверяется
+            // уже существующий. У перенесённых и заведённых менеджером пароли
+            // бывают короче восьми знаков, и с `min:8` такой человек не мог бы
+            // ни войти, ни сменить пароль. То же у `old_password` и
+            // `confirm_password` ниже.
+            'password' => 'required|string',
         ],
         'register' => [
             'honeypot' => 'empty|exclude',
@@ -66,12 +71,12 @@ return [
             'password' => 'required|string|min:8|confirmed',
         ],
         'change_password' => [
-            'old_password' => 'required|string|min:8',
+            'old_password' => 'required|string',
             'password' => 'required|string|min:8|confirmed',
         ],
         'confirm_password' => [
             'honeypot' => 'empty',
-            'password' => 'required|string|min:8',
+            'password' => 'required|string',
         ],
         'two_factor_challenge' => [
             'code' => 'required|string|min:6|max:12',

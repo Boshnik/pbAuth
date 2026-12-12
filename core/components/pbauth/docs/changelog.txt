@@ -52,6 +52,10 @@
    (`email_change_ttl` = one day, `email_change_limit` = 5 an hour); the old
    address is notified, the pending change can be cancelled
 
+### Fixed
+ - sign-in, the old password on change and password confirmation no longer
+   require 8 characters; the minimum stays on a new password
+
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
    adds them by hand: `account_blocked`, `account_inactive`, `login_invalid`,
