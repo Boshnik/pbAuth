@@ -25,11 +25,16 @@
  - new per-IP limits: `forgot_password_ip_limit` and
    `resend_verification_ip_limit` (10 an hour), `login_ip_limit` (20 attempts
    per `login_ip_window` = 300 seconds)
+ - sign-in by e-mail or phone shared by several accounts no longer picks the
+   first one: such a value is treated as unknown
+ - the profile `username` rule adds `max:100` and rejects control characters
+   and a blank name; a login equal to another user's e-mail is refused
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
    adds them by hand: `account_blocked`, `account_inactive`, `login_invalid`,
-   `login_rate_limited`
+   `login_rate_limited`, `username_is_others_email`; `username_forbidden_chars`
+   has a new text
  - the old limit counters in the MODX cache are no longer read: limits start
    from zero after the update; limit refusals answer 429 instead of 422
  - a return address without a leading `/` (`profile`) now falls back to the

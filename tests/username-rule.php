@@ -59,7 +59,10 @@ function profileUsernameRule(string $file): ?string
         }
 
         if (str_starts_with($token[1], "'required|regex:")) {
-            return stripcslashes(trim($token[1], "'"));
+            // В строке в одинарных кавычках экранируются только `\\` и `\'`.
+            // stripcslashes() здесь не годится: он съедает и `\s`, `\p`, `\z`
+            // шаблона.
+            return strtr(substr($token[1], 1, -1), ['\\\\' => '\\', "\\'" => "'"]);
         }
     }
 
@@ -86,7 +89,7 @@ echo '--- Правило переживает разбор валидатора 
 
 $parts = explode('|', strtr($rule, [':user_id' => '42']));
 
-check('разбор по `|` дал три правила', count($parts) === 3, implode(' / ', $parts));
+check('разбор по `|` дал пять правил', count($parts) === 5, implode(' / ', $parts));
 
 $pattern = null;
 $unique = null;
@@ -103,7 +106,14 @@ foreach ($parts as $part) {
     }
 }
 
-check('шаблон достался целиком', $pattern === '^[^<>"\'&]+$', (string) $pattern);
+check('шаблон достался целиком', $pattern === '/^(?=.*[^\s\p{Z}])[^<>"\'&\p{Cc}]+\z/u', (string) $pattern);
+
+// `string` до `max`: валидатор узнаёт тип поля из правила `string`, и без него
+// у имени из одних цифр `max:100` сравнивал бы величину, а не длину.
+$names = array_map(fn($part) => explode(':', $part, 2)[0], $parts);
+$stringAt = array_search('string', $names, true);
+$maxAt = array_search('max', $names, true);
+check('есть string и max:100, string раньше max', $stringAt !== false && $maxAt !== false && $stringAt < $maxAt && in_array('max:100', $parts, true), implode(' / ', $parts));
 
 // Если бы шаблон содержал запятую, `unique` получил бы её хвост и перестал
 // исключать самого себя - человек не смог бы сохранить профиль, не меняя имени.
@@ -143,6 +153,27 @@ $cases = [
     // Цена запрета, названная вслух: апостроф в имени больше не пройдёт.
     "O'Brien" => false,
     'Ім\'я' => false,
+
+    // Свой адрес логином - обычное дело у перенесённых пользователей. Чужой
+    // отсекает ProfileController, не правило.
+    'ivan@example.com' => true,
+    ' ivan ' => true,
+
+    // Управляющие символы и имя из одних пробелов.
+    "a\tb" => false,
+    "a\nb" => false,
+    "ivan\n" => false,
+    "a\0b" => false,
+    "a\x7Fb" => false,
+    "a\u{0085}b" => false,
+    '' => false,
+    '   ' => false,
+    "\u{00A0}\u{00A0}" => false,
+    "\u{2003}" => false,
+    "\t" => false,
+
+    // Не UTF-8: с флагом u такая строка не совпадает ни с чем.
+    "\xFF\xFE" => false,
 ];
 
 foreach ($cases as $value => $allowed) {
@@ -195,6 +226,25 @@ foreach (['ru', 'en', 'de', 'uk'] as $language) {
     check(
         "сообщение переведено: {$language}",
         !empty($strings['username_forbidden_chars']),
+        'ключа нет - наружу уедет само имя ключа'
+    );
+}
+
+echo PHP_EOL, '--- Чужой адрес почты логином не взять ---', PHP_EOL;
+
+check(
+    'ProfileController проверяет логин против чужой почты',
+    str_contains($controller, 'usernameIsOthersEmail(')
+        && str_contains($controller, "lang('auth.username_is_others_email')"),
+    'проверки нет - логин, равный чужой почте, перехватит вход её владельцу'
+);
+
+foreach (['ru', 'en', 'de', 'uk'] as $language) {
+    $strings = include __DIR__ . "/../core/components/pbauth/lang/{$language}/auth.php";
+
+    check(
+        "сообщение о чужой почте переведено: {$language}",
+        !empty($strings['username_is_others_email']),
         'ключа нет - наружу уедет само имя ключа'
     );
 }

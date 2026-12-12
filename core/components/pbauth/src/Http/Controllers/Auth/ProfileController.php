@@ -34,6 +34,42 @@ class ProfileController extends AuthController
         return $linked;
     }
 
+    /**
+     * Новый логин совпадает с адресом почты другого пользователя.
+     *
+     * Вход ищет сначала по логину, потом по почте, поэтому такой логин
+     * перехватил бы вход владельцу адреса: он вводит свою почту и попадает на
+     * чужой аккаунт с чужим паролем, то есть не входит вовсе. Свой адрес
+     * логином взять можно — так у многих перенесённых пользователей. Прежний
+     * логин не проверяется: запрет мешает занимать чужое, а не сохранять
+     * профиль с тем, что уже есть.
+     */
+    protected function usernameIsOthersEmail(string $username, $user): bool
+    {
+        if ($username === '' || strpos($username, '@') === false) {
+            return false;
+        }
+
+        if (strcasecmp($username, (string)$user->get('username')) === 0) {
+            return false;
+        }
+
+        $profiles = $this->modx->getIterator($this->profileClassKey, [
+            'email' => $username,
+            'internalKey:!=' => (int)$user->get('id'),
+        ]);
+
+        foreach ($profiles as $profile) {
+            // Профиль без пользователя остался от удалённого аккаунта: войти
+            // по его почте некому.
+            if ($profile->getOne('User')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function updateProfile(Request $request)
     {
         $user = $this->modx->user;
@@ -48,6 +84,12 @@ class ProfileController extends AuthController
             ]),
             ['username.regex' => lang('auth.username_forbidden_chars')]
         );
+
+        if ($this->usernameIsOthersEmail((string)($validated['username'] ?? ''), $user)) {
+            return response()->error('', [
+                'username' => lang('auth.username_is_others_email'),
+            ]);
+        }
 
         // Путь к аватару ставит сервер, и только он. Форма присылает намерение
         // - файл или отметку «удалить», - а не путь: присланный путь означал

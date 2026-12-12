@@ -38,7 +38,7 @@ return [
 
     'field_login' => 'Login or Email address',
     'field_username' => 'Name',
-    'username_forbidden_chars' => 'The name cannot contain the characters < > " \' &',
+    'username_forbidden_chars' => 'The name cannot be blank or contain the characters < > " \' & or control characters',
     'field_fullname' => 'Fullname',
     'field_password' => 'Password',
     'field_new_password' => 'New password',
@@ -165,4 +165,7 @@ return [
 
     // вход: предел попыток с одного адреса
     'login_rate_limited' => 'Too many sign-in attempts. Wait a few minutes and try again.',
+
+    // профиль: логин
+    'username_is_others_email' => 'This login matches another user\'s e-mail address. Choose a different one.',
 ];

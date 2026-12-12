@@ -64,6 +64,12 @@ class LoginController extends AuthController
 
     /**
      * Кого пытаются впустить: логин, затем почта, затем телефон.
+     *
+     * Почта и телефон у перенесённых аккаунтов бывают общими на несколько
+     * профилей. Первый попавшийся из них — это вход в чужой аккаунт, поэтому
+     * неоднозначное значение считается ненайденным: войти можно логином или
+     * восстановив пароль. Профили без пользователя (остались от удалённых) в
+     * счёт не идут — войти под ними всё равно нельзя.
      */
     protected function findLoginUser(string $login)
     {
@@ -76,10 +82,34 @@ class LoginController extends AuthController
             return $user;
         }
 
-        $profile = $this->modx->getObject($this->profileClassKey, ['email' => $login])
-            ?: $this->findByPhone($login);
+        $byEmail = $this->profileUsers(['email' => $login]);
+        if ($byEmail) {
+            return count($byEmail) === 1 ? reset($byEmail) : null;
+        }
 
-        return $profile ? $profile->getOne('User') : null;
+        return $this->findByPhone($login);
+    }
+
+    /**
+     * Пользователи профилей под условием, не больше двух: третий ничего не
+     * меняет — двоих уже достаточно, чтобы не выбирать.
+     */
+    protected function profileUsers(array $where): array
+    {
+        $users = [];
+
+        foreach ($this->modx->getIterator($this->profileClassKey, $where) as $profile) {
+            $user = $profile->getOne('User');
+            if ($user) {
+                $users[(int)$user->get('id')] = $user;
+            }
+
+            if (count($users) > 1) {
+                break;
+            }
+        }
+
+        return $users;
     }
 
     /**
@@ -117,7 +147,8 @@ class LoginController extends AuthController
      * иначе «+373 60 41 34 13» не находит собственную запись `37360413413`.
      *
      * Короткий ввод по телефону не ищем вовсе: среди легаси-записей есть обрывки
-     * вроде `998` и одиночные пробелы, и по ним нашёлся бы чужой профиль.
+     * вроде `998` и одиночные пробелы, и по ним нашёлся бы чужой профиль. Номер
+     * на двух и больше аккаунтах тоже не годится — см. findLoginUser().
      */
     protected function findByPhone(?string $value)
     {
@@ -127,7 +158,9 @@ class LoginController extends AuthController
             return null;
         }
 
-        return $this->modx->getObject($this->profileClassKey, ['phone' => $digits]);
+        $users = $this->profileUsers(['phone' => $digits]);
+
+        return count($users) === 1 ? reset($users) : null;
     }
 
     /**
