@@ -18,6 +18,12 @@ class LoginController extends AuthController
 
     public function login(Request $request)
     {
+        // Попытки с одного адреса — все, удачные и нет: перебор паролей по
+        // разным аккаунтам блокировка MODX по `failedlogincount` не видит.
+        if ($this->throttled('pbauth_login_attempts_ip:' . $request->ip(), (int)Config::get('login_ip_limit', 20), (int)Config::get('login_ip_window', 300))) {
+            return response()->error(lang('auth.login_rate_limited'), [], 429);
+        }
+
         $request->validate(Config::rules('login'));
 
         $user = $this->findLoginUser((string)$request->username);

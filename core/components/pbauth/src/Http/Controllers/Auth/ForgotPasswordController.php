@@ -26,16 +26,13 @@ class ForgotPasswordController extends AuthController
     {
         $validated = $request->validate(Config::rules('forgot_password'));
 
-        $limit = (int)Config::get('forgot_password_limit', 0);
-        $attemptsKey = 'pbauth_forgot_attempts:' . sha1(strtolower($validated['email']));
-        $attempts = (int)cache($attemptsKey);
-
-        if ($limit > 0 && $attempts >= $limit) {
-            return response()->error(lang('auth.forgot_password_limit_error'));
-        }
-
-        if ($limit > 0) {
-            cache($attemptsKey, $attempts + 1, 3600);
+        // Сначала адрес, с которого спрашивают, потом почта: предел по почте
+        // защищает ящик от потока писем, по адресу — сайт от перебора почт.
+        // Оба отказа одинаковы для известной и неизвестной почты.
+        if ($this->throttled('pbauth_forgot_ip:' . $request->ip(), (int)Config::get('forgot_password_ip_limit', 10), 3600)
+            || $this->throttled($this->emailLimitKey('pbauth_forgot', $validated['email']), (int)Config::get('forgot_password_limit', 0), 3600)
+        ) {
+            return response()->error(lang('auth.forgot_password_limit_error'), [], 429);
         }
 
         if ($user = $this->findResettableUser($validated['email'])) {

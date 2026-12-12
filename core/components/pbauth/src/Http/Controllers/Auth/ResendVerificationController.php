@@ -26,16 +26,12 @@ class ResendVerificationController extends AuthController
     {
         $validated = $request->validate(Config::rules('resend_verification'));
 
-        $limit = (int)Config::get('resend_verification_limit', 0);
-        $attemptsKey = 'pbauth_resend_attempts:' . sha1(strtolower($validated['email']));
-        $attempts = (int)cache($attemptsKey);
-
-        if ($limit > 0 && $attempts >= $limit) {
-            return response()->error(lang('auth.resend_verification_limit_error'));
-        }
-
-        if ($limit > 0) {
-            cache($attemptsKey, $attempts + 1, 3600);
+        // Как у восстановления пароля: предел по адресу запроса и по почте,
+        // отказ одинаков для известной и неизвестной почты.
+        if ($this->throttled('pbauth_resend_ip:' . $request->ip(), (int)Config::get('resend_verification_ip_limit', 10), 3600)
+            || $this->throttled($this->emailLimitKey('pbauth_resend', $validated['email']), (int)Config::get('resend_verification_limit', 0), 3600)
+        ) {
+            return response()->error(lang('auth.resend_verification_limit_error'), [], 429);
         }
 
         $user = $this->findPendingUser($validated['email']);

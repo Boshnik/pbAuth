@@ -3,6 +3,7 @@
 namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PageBlocks\Http\Request;
+use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\Config;
 
@@ -25,16 +26,21 @@ class RegisterController extends AuthController
             }
         }
 
-        $ip = $request->ip();
-        $limit = (int)Config::get('register_ip_limit', 0);
-        $attemptsKey = "pbauth_register_attempts:$ip";
-        $attempts = (int)cache($attemptsKey);
-
-        if ($limit > 0 && $attempts >= $limit) {
-            return response()->error(lang('auth.register_ip_error'));
+        // Предварительно — до валидации и запросов в базу: упёршийся в предел
+        // не должен стоить ни одной выборки.
+        if ($this->registerLimitReached($request)) {
+            return response()->error(lang('auth.register_ip_error'), [], 429);
         }
 
         $validated = $request->validate(Config::rules('register'));
+
+        // Засчитывается регистрация, прошедшая проверку полей: форма с
+        // ошибкой в адресе не должна съедать человеку попытку. Счёт атомарный,
+        // поэтому параллельные запросы предел не проскочат.
+        $limit = (int)Config::get('register_ip_limit', 0);
+        if ($this->throttled($this->registerLimitKey($request), $limit, 3600)) {
+            return response()->error(lang('auth.register_ip_error'), [], 429);
+        }
 
         $token = bin2hex(random_bytes(32));
 
@@ -60,10 +66,6 @@ class RegisterController extends AuthController
             return response()->error(lang('auth.register_error'));
         }
 
-        if ($limit > 0) {
-            cache($attemptsKey, $attempts + 1, 3600);
-        }
-
         $this->setUserGroups($user);
 
         Dispatcher::fire(Dispatcher::AFTER_REGISTER, [
@@ -79,6 +81,22 @@ class RegisterController extends AuthController
         ]);
 
         return response()->success(lang('auth.register_success'));
+    }
+
+    protected function registerLimitKey(Request $request): string
+    {
+        return 'pbauth_register_ip:' . $request->ip();
+    }
+
+    /**
+     * Выбран ли уже предел регистраций с этого адреса. Ничего не засчитывает —
+     * годится и для того, чтобы сайт записал причину отказа в свой журнал.
+     */
+    protected function registerLimitReached(Request $request): bool
+    {
+        $limit = (int)Config::get('register_ip_limit', 0);
+
+        return $limit > 0 && RateLimiter::tooManyAttempts($this->registerLimitKey($request), $limit);
     }
 
     protected function setUserGroups($user): void

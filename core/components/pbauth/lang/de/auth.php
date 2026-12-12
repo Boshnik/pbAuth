@@ -162,4 +162,7 @@ return [
 
     // вход: один ответ на неизвестный логин и неверный пароль
     'login_invalid' => 'Benutzername oder Passwort ist falsch.',
+
+    // вход: предел попыток с одного адреса
+    'login_rate_limited' => 'Zu viele Anmeldeversuche. Warten Sie einige Minuten und versuchen Sie es erneut.',
 ];

@@ -162,4 +162,7 @@ return [
 
     // вход: один ответ на неизвестный логин и неверный пароль
     'login_invalid' => 'Incorrect login or password.',
+
+    // вход: предел попыток с одного адреса
+    'login_rate_limited' => 'Too many sign-in attempts. Wait a few minutes and try again.',
 ];

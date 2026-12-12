@@ -4,6 +4,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PageBlocks\Support\Mail;
+use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
@@ -127,6 +128,37 @@ class AuthController extends Controller
     protected function loginDenial($user, bool $requireActive = true): ?string
     {
         return AccountAccess::check($user, $requireActive);
+    }
+
+    /**
+     * Засчитывает попытку и говорит, вышла ли она за предел.
+     *
+     * Через RateLimiter PageBlocks, а не cache(): там чтение и запись счётчика
+     * идут под блокировкой файла, и параллельные запросы не проскакивают
+     * предел, прочитав одно и то же старое значение. Попытка засчитывается до
+     * действия, поэтому и отказ, и неудача тоже считаются. Окно отсчитывается
+     * от первой попытки и отказами не продлевается. Предел 0 — без
+     * ограничения.
+     */
+    protected function throttled(string $key, int $limit, int $decaySeconds): bool
+    {
+        if ($limit <= 0) {
+            return false;
+        }
+
+        if (RateLimiter::tooManyAttempts($key, $limit)) {
+            return true;
+        }
+
+        return RateLimiter::hit($key, max(1, $decaySeconds)) > $limit;
+    }
+
+    /**
+     * Ключ счётчика по адресу почты: без самого адреса, кэш лежит на диске.
+     */
+    protected function emailLimitKey(string $prefix, string $email): string
+    {
+        return $prefix . ':' . sha1(mb_strtolower(trim($email), 'UTF-8'));
     }
 
     public function getContexts(): array

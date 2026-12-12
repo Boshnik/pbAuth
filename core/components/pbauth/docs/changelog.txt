@@ -20,10 +20,18 @@
  - an e-mail from Facebook is no longer treated as verified unless the site sets
    `social.providers.facebook.trust_email`; Google's `email_verified = "false"`
    is read as false
+ - registration, password reset and resend-verification limits are counted
+   atomically by the PageBlocks RateLimiter
+ - new per-IP limits: `forgot_password_ip_limit` and
+   `resend_verification_ip_limit` (10 an hour), `login_ip_limit` (20 attempts
+   per `login_ip_window` = 300 seconds)
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
-   adds them by hand: `account_blocked`, `account_inactive`, `login_invalid`
+   adds them by hand: `account_blocked`, `account_inactive`, `login_invalid`,
+   `login_rate_limited`
+ - the old limit counters in the MODX cache are no longer read: limits start
+   from zero after the update; limit refusals answer 429 instead of 422
  - a return address without a leading `/` (`profile`) now falls back to the
    default redirect instead of becoming `/profile`
 
