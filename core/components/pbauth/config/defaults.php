@@ -193,7 +193,9 @@ return [
             'yandex' => ['client_id' => '', 'client_secret' => ''],
             'mailru' => ['client_id' => '', 'client_secret' => ''],
             'github' => ['client_id' => '', 'client_secret' => ''],
-            'facebook' => ['client_id' => '', 'client_secret' => ''],
+            // Facebook не сообщает, проверял ли он адрес, поэтому почта от
+            // него неподтверждённая, пока сайт не решит иначе `trust_email`.
+            'facebook' => ['client_id' => '', 'client_secret' => '', 'trust_email' => false],
             'telegram' => ['bot_name' => '', 'bot_token' => ''],
         ],
         // Свои драйверы: 'ключ' => Класс::class

@@ -37,6 +37,18 @@ class FacebookDriver extends AbstractDriver
         ]));
     }
 
+    /**
+     * Facebook не сообщает, проверял ли он адрес, а адрес в аккаунте можно
+     * поменять и не подтвердить. Наличие почты поэтому ничего не доказывает,
+     * и связывание по ней - путь к чужому профилю. Доверять ей сайт может
+     * только сознательно: `social.providers.facebook.trust_email`.
+     */
+    public static function emailVerified(array $response, array $config): bool
+    {
+        return !empty($response['email'])
+            && filter_var($config['trust_email'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
     protected function mapUser(array $response, array $token): SocialUser
     {
         return new SocialUser(
@@ -44,7 +56,7 @@ class FacebookDriver extends AbstractDriver
             // Почта приходит не всегда: разрешение email выдаётся приложению
             // только после ревью, да и пользователь может его снять.
             email: (string)($response['email'] ?? ''),
-            emailVerified: !empty($response['email']),
+            emailVerified: static::emailVerified($response, $this->config),
             nickname: (string)($response['name'] ?? ''),
             avatar: (string)($response['picture']['data']['url'] ?? ''),
             raw: $response

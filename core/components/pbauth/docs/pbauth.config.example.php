@@ -61,6 +61,8 @@ return [
         // 'providers' => [
         //     'google'   => ['client_id' => '', 'client_secret' => ''],
         //     'yandex'   => ['client_id' => '', 'client_secret' => ''],
+        //     // Facebook не сообщает, проверял ли он почту; true — доверять ей.
+        //     'facebook' => ['client_id' => '', 'client_secret' => '', 'trust_email' => false],
         //     'telegram' => ['bot_name' => '', 'bot_token' => ''],
         // ],
     ],

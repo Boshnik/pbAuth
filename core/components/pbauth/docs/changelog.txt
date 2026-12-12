@@ -17,6 +17,9 @@
    `\/host` and control characters are rejected
  - sign-in answers an unknown login and a wrong password with the same message
    on the same field, the two-factor path included
+ - an e-mail from Facebook is no longer treated as verified unless the site sets
+   `social.providers.facebook.trust_email`; Google's `email_verified = "false"`
+   is read as false
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

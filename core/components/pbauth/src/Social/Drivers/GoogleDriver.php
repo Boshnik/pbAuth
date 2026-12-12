@@ -32,13 +32,23 @@ class GoogleDriver extends AbstractDriver
         return 'openid email profile';
     }
 
+    /**
+     * `email_verified` приходит булевым, но встречается и строкой: у
+     * токена-идентификатора это `"true"`/`"false"`. `!empty("false")` - истина,
+     * поэтому только явное «да» считается подтверждением.
+     */
+    public static function emailVerified($value): bool
+    {
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN);
+    }
+
     protected function mapUser(array $response, array $token): SocialUser
     {
         return new SocialUser(
             id: (string)($response['sub'] ?? ''),
             email: (string)($response['email'] ?? ''),
             // Google говорит прямо, проверял ли он адрес.
-            emailVerified: !empty($response['email_verified']),
+            emailVerified: static::emailVerified($response['email_verified'] ?? null),
             nickname: (string)($response['name'] ?? ''),
             avatar: (string)($response['picture'] ?? ''),
             raw: $response
