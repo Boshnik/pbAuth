@@ -32,21 +32,45 @@ class TwoFactor
      * Включает проверку и выдаёт резервные коды — единственный раз, когда они
      * видны открытым текстом.
      *
+     * `$counter` — интервал кода, которым подтвердили включение (его вернул
+     * Totp::verify()). Он записывается как использованный: иначе тот же
+     * шестизначный код ещё полминуты годился бы для входа.
+     *
      * @return string[]
      */
-    public static function enable($user, string $secret, int $backupCount = 8): array
+    public static function enable($user, string $secret, int $backupCount = 8, int $counter = 0): array
     {
         $codes = static::generateBackupCodes($backupCount);
 
-        static::write($user, [
-            'secret' => $secret,
-            'enabled' => true,
-            'confirmed_at' => time(),
-            'last_counter' => 0,
-            'backup' => array_map([static::class, 'hashCode'], $codes),
-        ]);
+        static::write($user, static::enabledState($secret, $codes, $counter, time()));
 
         return $codes;
+    }
+
+    /**
+     * Состояние только что включённой проверки: интервал подтверждающего кода
+     * — последний использованный.
+     *
+     * @param string[] $codes резервные коды открытым текстом
+     */
+    public static function enabledState(string $secret, array $codes, int $counter, int $now): array
+    {
+        return [
+            'secret' => $secret,
+            'enabled' => true,
+            'confirmed_at' => $now,
+            'last_counter' => max(0, $counter),
+            'backup' => array_map([static::class, 'hashCode'], array_values($codes)),
+        ];
+    }
+
+    /**
+     * Годится ли код этого интервала: только интервал позже последнего
+     * использованного.
+     */
+    public static function counterFresh(int $counter, array $state): bool
+    {
+        return $counter > (int)($state['last_counter'] ?? 0);
     }
 
     public static function disable($user): void
@@ -90,7 +114,7 @@ class TwoFactor
         // кодом не пройдут оба, хотя прочитали одно и то же.
         $counter = Totp::verify($state['secret'], $code, $window);
         if ($counter !== null) {
-            if ($counter <= (int)($state['last_counter'] ?? 0)) {
+            if (!static::counterFresh($counter, $state)) {
                 return false;
             }
 

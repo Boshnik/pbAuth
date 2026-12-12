@@ -72,6 +72,7 @@
    `photo`
  - replacing or deleting the profile photo removes the old file when it lies
    in the user's own `avatar_path` directory
+ - the code used to turn two-factor on is no longer accepted for sign-in
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

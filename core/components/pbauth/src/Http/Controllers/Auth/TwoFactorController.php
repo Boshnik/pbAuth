@@ -174,13 +174,16 @@ class TwoFactorController extends AuthController
 
         // Проверяем код до включения: иначе можно запереть себя, сохранив
         // секрет, который в приложение так и не попал.
-        if (Totp::verify($setup['secret'], $request->code, (int)Config::get('two_factor_window', 1)) === null) {
+        $counter = Totp::verify($setup['secret'], $request->code, (int)Config::get('two_factor_window', 1));
+        if ($counter === null) {
             return response()->error('', [
                 'code' => lang('auth.two_factor_invalid'),
             ]);
         }
 
-        $codes = TwoFactor::enable($user, $setup['secret'], (int)Config::get('two_factor_backup_codes', 8));
+        // Интервал кода записывается как использованный: тот же код сразу
+        // после включения не откроет вход.
+        $codes = TwoFactor::enable($user, $setup['secret'], (int)Config::get('two_factor_backup_codes', 8), $counter);
         $this->forget(static::SETUP);
         $_SESSION[static::CODES] = $codes;
 
