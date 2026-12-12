@@ -59,6 +59,8 @@
  - the `pba_user_state` row is read once per request;
    `UserState::flush()` clears what was read, for cron and tests
  - regenerating backup codes writes only the code list
+ - a free username for a social sign-up is found with one query instead of
+   one query per attempt
 
 ### Fixed
  - a Telegram link no longer stores the widget signature `hash` in

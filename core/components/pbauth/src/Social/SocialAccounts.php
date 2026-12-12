@@ -64,14 +64,49 @@ class SocialAccounts
             $base = $provider . '_user';
         }
 
+        return static::freeUsername($base, static::takenUsernames($modx, $base));
+    }
+
+    /**
+     * Первое свободное из `base`, `base1`, `base2`, … `$taken` — занятые
+     * логины, сравниваются без учёта регистра, как `username` в MySQL.
+     *
+     * @param string[] $taken
+     */
+    public static function freeUsername(string $base, array $taken): string
+    {
+        $busy = [];
+        foreach ($taken as $name) {
+            $busy[mb_strtolower((string)$name, 'UTF-8')] = true;
+        }
+
         $username = $base;
         $suffix = 0;
-        while ($modx->getObject(\modUser::class, ['username' => $username])) {
+        while (isset($busy[mb_strtolower($username, 'UTF-8')])) {
             $suffix++;
             $username = $base . $suffix;
         }
 
         return $username;
+    }
+
+    /**
+     * Занятые логины, начинающиеся с `base`, одним запросом. Лишние (`base_x`,
+     * `basement`) отсеет freeUsername(): ему нужны только `base` и `base<цифры>`.
+     *
+     * @return string[]
+     */
+    protected static function takenUsernames(\modX $modx, string $base): array
+    {
+        $query = $modx->newQuery(\modUser::class);
+        $query->select('username');
+        $query->where(['username:LIKE' => addcslashes($base, '\\%_') . '%']);
+
+        if (!$query->prepare() || !$query->stmt->execute()) {
+            return [];
+        }
+
+        return $query->stmt->fetchAll(\PDO::FETCH_COLUMN);
     }
 
     /**
