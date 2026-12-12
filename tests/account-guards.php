@@ -82,7 +82,7 @@ $twoFactor = $read('TwoFactor');
 $impersonate = $read('Impersonate');
 $login = $read('Login');
 
-check('authenticate() не открывает сессию без проверки', (bool) preg_match('/function authenticate\(\$user\): void\s*\{\s*if \(\$this->loginDenial\(\$user\) !== null\)/', $auth));
+check('authenticate() не открывает сессию без проверки', (bool) preg_match('/function authenticate\(\$user(?:, \?array \$attributes = null)?\): void\s*\{\s*if \(\$this->loginDenial\(\$user\) !== null\)/', $auth));
 check('verifyEmail() проверяет блокировку', str_contains($auth, '$this->loginDenial($user, false) !== null'));
 check('signIn() соцсети проверяет доступ до 2FA', (bool) preg_match('/function signIn\([^)]*\)\s*\{\s*if \(\$denial = \$this->loginDenial\(\$user\)\)/', $social));
 check('второй фактор проверяет доступ', str_contains($twoFactor, '$denial = $this->loginDenial($user)'));

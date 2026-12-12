@@ -170,16 +170,32 @@ class LoginController extends AuthController
      *
      * Процессор входа MODX здесь не годится — он сразу логинит. Поэтому то, что
      * сделал бы он, повторяем сами и в том же порядке (`Security/Login.php`):
-     * сначала блокировка и активность, потом пароль, а неверный пароль идёт в
+     * `OnBeforeWebLogin` (обработчик может запретить вход или поправить
+     * атрибуты), блокировка и активность, настройки пользователя `allowed_ip` и
+     * `allowed_days`, потом пароль, а неверный пароль идёт в
      * `failedlogincount`, иначе у аккаунта со вторым фактором пароль можно
-     * было бы перебирать без блокировки. В сессии остаётся только id и срок
-     * ожидания; ни пароля, ни открытого контекста до верного кода.
+     * было бы перебирать без блокировки. В сессии остаются id, срок ожидания и
+     * атрибуты входа — «запомнить меня» доезжает до сессии после кода. Ни
+     * пароля, ни открытого контекста до верного кода.
      */
     protected function startTwoFactorChallenge($user, Request $request)
     {
         $this->modx->lexicon->load('core:login');
 
+        $attributes = $this->loginAttributes((bool)($request->remember ?? false));
+
+        $denial = $this->beforeWebLogin((string)$request->username, (string)$request->password, $attributes);
+        if ($denial !== null) {
+            return response()->error($denial);
+        }
+
         if ($error = $this->checkIsBlocked($user)) {
+            return response()->error('', [
+                'username' => $error,
+            ]);
+        }
+
+        if ($error = $this->userSettingsDenial($user, $request->ip())) {
             return response()->error('', [
                 'username' => $error,
             ]);
@@ -191,7 +207,7 @@ class LoginController extends AuthController
             return $this->invalidCredentials();
         }
 
-        return response()->success('', $this->beginTwoFactor($user, $this->loginRedirect($request)));
+        return response()->success('', $this->beginTwoFactor($user, $this->loginRedirect($request), $attributes));
     }
 
     /**

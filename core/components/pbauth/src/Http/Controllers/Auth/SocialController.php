@@ -391,6 +391,7 @@ class SocialController extends AuthController
         }
 
         $this->authenticate($user);
+        $this->fireWebLogin($user);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'social' => true]);
 

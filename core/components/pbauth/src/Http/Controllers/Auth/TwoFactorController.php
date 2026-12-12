@@ -85,8 +85,14 @@ class TwoFactorController extends AuthController
 
         RateLimiter::clear($attemptsKey);
 
+        // Атрибуты входа пришли с шага пароля: с ними сессия получает срок
+        // cookie по «запомнить меня», как у процессора. Ожидание без них
+        // заводит вход соцсетью — там срок не трогаем.
+        $attributes = is_array($pending['attributes'] ?? null) ? $pending['attributes'] : null;
+
         $this->forget(static::PENDING);
-        $this->authenticate($user);
+        $this->authenticate($user, $attributes);
+        $this->fireWebLogin($user, $attributes);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'two_factor' => true]);
 

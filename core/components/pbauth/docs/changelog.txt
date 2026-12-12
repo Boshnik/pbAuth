@@ -55,6 +55,10 @@
 ### Fixed
  - sign-in, the old password on change and password confirmation no longer
    require 8 characters; the minimum stays on a new password
+ - sign-in with two-factor keeps "remember me", checks `allowed_ip` and
+   `allowed_days` and fires `OnBeforeWebLogin` (which can refuse) and
+   `OnWebLogin` like the MODX login processor
+ - e-mail confirmation and social sign-in fire `OnWebLogin`
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

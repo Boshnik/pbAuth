@@ -14,6 +14,7 @@ use Boshnik\PbAuth\Support\SocialState;
 use Boshnik\PbAuth\Support\Token;
 use Boshnik\PbAuth\Support\TwoFactor;
 use Boshnik\PbAuth\Support\VerifyToken;
+use Boshnik\PbAuth\Support\WebLogin;
 use PageBlocks\App\Http\Controllers\Controller;
 
 class AuthController extends Controller
@@ -198,11 +199,17 @@ class AuthController extends Controller
      * где пароля на руках уже нет: подтверждение почты, второй фактор, вход
      * менеджера под чужой учётной записью.
      *
+     * `$attributes` — то, что процессор называет атрибутами входа
+     * (loginAttributes()): контексты и «запомнить меня». Переданы — сессия
+     * открывается в их контекстах и cookie получает срок, как в
+     * `addSessionContexts()` процессора. Не переданы — текущий контекст плюс
+     * дополнительные, срок cookie не трогается.
+     *
      * Неактивному и заблокированному сессию не открывает. Вызывающий проверяет
      * это заранее через loginDenial() и сам решает, что ответить; здесь —
      * страховка на случай, если проверку забудут.
      */
-    protected function authenticate($user): void
+    protected function authenticate($user, ?array $attributes = null): void
     {
         if ($this->loginDenial($user) !== null) {
             $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] Отказано в сессии неактивному или заблокированному пользователю ' . (int)($user->id ?? 0));
@@ -214,15 +221,114 @@ class AuthController extends Controller
             SingleSession::release();
         }
 
-        $defaultContext = $this->modx->context->key ?? 'web';
+        if ($attributes === null) {
+            $contexts = array_merge([$this->modx->context->key ?? 'web'], $this->getContexts());
+        } else {
+            $contexts = array_merge([(string)($attributes['loginContext'] ?? '')], (array)($attributes['addContexts'] ?? []));
+        }
 
-        $user->addSessionContext($defaultContext);
+        $lifetime = $attributes === null ? null : WebLogin::cookieLifetime(
+            !empty($attributes['rememberme']),
+            (int)($attributes['lifetime'] ?? 0)
+        );
 
-        foreach ($this->getContexts() as $context) {
+        $contexts = array_unique(array_filter(array_map('strval', $contexts)));
+        if (!$contexts) {
+            $contexts = [$this->modx->context->key ?? 'web'];
+        }
+
+        foreach ($contexts as $context) {
             $user->addSessionContext($context);
+
+            if ($lifetime !== null) {
+                $_SESSION['modx.' . $context . '.session.cookie.lifetime'] = $lifetime;
+            }
         }
 
         SingleSession::claim($user);
+    }
+
+    /**
+     * Атрибуты входа в том виде, в каком их собирает процессор MODX и получают
+     * обработчики `OnBeforeWebLogin` и `OnWebLogin`.
+     */
+    protected function loginAttributes(bool $remember = false, ?int $lifetime = null): array
+    {
+        return [
+            'rememberme' => $remember,
+            'lifetime' => $lifetime ?? (int)$this->modx->getOption('session_cookie_lifetime', null, 0),
+            'loginContext' => $this->modx->context->key ?? 'web',
+            'addContexts' => $this->getContexts(),
+        ];
+    }
+
+    /**
+     * `OnBeforeWebLogin` с параметрами процессора. Обработчик может поправить
+     * атрибуты (по ссылке, как у процессора) или запретить вход. Возвращает
+     * текст отказа либо null; отказ без текста — общий «доступ запрещён».
+     */
+    protected function beforeWebLogin(string $username, string $password, array &$attributes): ?string
+    {
+        $response = $this->modx->invokeEvent('OnBeforeWebLogin', [
+            'username' => $username,
+            'password' => $password,
+            'attributes' => [
+                'rememberme' => &$attributes['rememberme'],
+                'lifetime' => &$attributes['lifetime'],
+                'loginContext' => &$attributes['loginContext'],
+                'addContexts' => &$attributes['addContexts'],
+            ],
+        ]);
+
+        $denial = WebLogin::denial($response);
+        if ($denial === null) {
+            return null;
+        }
+
+        return $denial !== '' ? $denial : (string)$this->modx->lexicon('access_denied');
+    }
+
+    /**
+     * `OnWebLogin` после открытия сессии — на входах мимо процессора: второй
+     * фактор, подтверждение почты, соцсеть. Вход менеджера под пользователем
+     * его не вызывает: это не вход самого пользователя.
+     */
+    protected function fireWebLogin($user, ?array $attributes = null): void
+    {
+        $this->modx->invokeEvent('OnWebLogin', [
+            'user' => $user,
+            'attributes' => $attributes ?? $this->loginAttributes(),
+        ]);
+    }
+
+    /**
+     * Копия `checkUserSettings()` процессора: настройки пользователя
+     * `allowed_ip` и `allowed_days`. Текст отказа или null.
+     */
+    protected function userSettingsDenial($user, string $fallbackIp = ''): ?string
+    {
+        $settings = [];
+        foreach ($user->getMany('UserSettings') as $setting) {
+            $settings[] = [$setting->get('key'), (string)$setting->get('value')];
+        }
+
+        if (!$settings) {
+            return null;
+        }
+
+        $ip = $fallbackIp;
+        if (is_object($this->modx->request ?? null) && method_exists($this->modx->request, 'getClientIp')) {
+            $ip = (string)($this->modx->request->getClientIp()['ip'] ?? $fallbackIp);
+        }
+
+        $key = WebLogin::settingsDenial($settings, $ip, (int)getdate()['wday']);
+        if ($key === null) {
+            return null;
+        }
+
+        $this->modx->lexicon->load('core:login');
+
+        return (string)$this->modx->lexicon($key);
     }
 
     protected function requiresTwoFactor($user): bool
@@ -232,14 +338,17 @@ class AuthController extends Controller
 
     /**
      * Заводит ожидание второго фактора вместо сессии и отдаёт адрес страницы
-     * ввода кода. В сессии остаются только id и срок ожидания.
+     * ввода кода. В сессии остаются id, срок ожидания и атрибуты входа
+     * (loginAttributes(): «запомнить меня» и контексты) — пароля там нет.
+     * Без атрибутов (вход соцсетью) сессия после кода откроется как обычно.
      */
-    protected function beginTwoFactor($user, string $redirect): string
+    protected function beginTwoFactor($user, string $redirect, ?array $attributes = null): string
     {
         $_SESSION[TwoFactorController::PENDING] = [
             'id' => $user->get('id'),
             'expires' => time() + (int)Config::get('two_factor_challenge_ttl', 300),
             'redirect' => $redirect ?: $this->redirectTo('login'),
+            'attributes' => $attributes,
         ];
 
         return route('pageTwoFactorChallenge');
@@ -278,6 +387,7 @@ class AuthController extends Controller
         $user->save();
 
         $this->authenticate($user);
+        $this->fireWebLogin($user);
 
         Dispatcher::fire(Dispatcher::AFTER_VERIFY_EMAIL, ['user' => $user]);
 
