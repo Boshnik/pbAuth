@@ -53,6 +53,8 @@
    address is notified, the pending change can be cancelled
 
 ### Fixed
+ - a Telegram link no longer stores the widget signature `hash` in
+   `pba_social_accounts.properties`; rows saved earlier keep it
  - sign-in and the old password on change no longer require 8 characters;
    the minimum stays on a new password
  - sign-in with two-factor keeps "remember me", checks `allowed_ip` and

@@ -65,11 +65,16 @@ class TelegramDriver extends AbstractDriver
 
         $name = trim(($request['first_name'] ?? '') . ' ' . ($request['last_name'] ?? ''));
 
+        // `raw` ложится в pba_social_accounts.properties, а подписью до истечения
+        // auth_date можно войти: хранить её незачем.
+        $raw = $request;
+        unset($raw['hash']);
+
         return new SocialUser(
             id: (string)$request['id'],
             nickname: $name ?: (string)($request['username'] ?? ''),
             avatar: (string)($request['photo_url'] ?? ''),
-            raw: $request
+            raw: $raw
         );
     }
 
