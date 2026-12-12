@@ -6,11 +6,6 @@ return [
         'value' => 'users/{id}',
         'area' => 'manager',
     ],
-    'recaptcha_service' => [
-        'xtype' => 'textfield',
-        'value' => 'Google reCAPTCHA',
-        'area' => 'recaptcha',
-    ],
     'recaptcha_public_key' => [
         'xtype' => 'textfield',
         'value' => '',

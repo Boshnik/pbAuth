@@ -81,6 +81,8 @@
    (`pageConfirmPassword`, `confirmPassword`), `form.confirmPassword.tpl`,
    `forms.confirm_password`, `rules.confirm_password`,
    `controllers.confirm_password` and its five `lang` keys
+ - system setting `pbauth_recaptcha_service`: it was never read; an installed
+   site keeps its row
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
