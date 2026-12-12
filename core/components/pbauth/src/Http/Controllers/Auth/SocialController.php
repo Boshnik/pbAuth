@@ -255,18 +255,17 @@ class SocialController extends AuthController
     protected function register(string $provider, SocialUser $socialUser, string $redirect, bool $emailVerified)
     {
         $username = SocialAccounts::username($this->modx, $socialUser, $provider);
-        $token = bin2hex(random_bytes(32));
 
         $user = $this->modx->newObject($this->userClassKey);
         $user->fromArray([
             'username' => $username,
             'class_key' => $user->class_key,
             'active' => $emailVerified ? 1 : 0,
-            'remote_key' => $emailVerified ? null : $token,
             // Пароль случайный: пользователь его не знает и знать не должен,
             // входит он через соцсеть. Задать свой сможет восстановлением.
             'password' => bin2hex(random_bytes(16)),
         ]);
+        $token = $emailVerified ? '' : $this->issueVerifyToken($user);
 
         $profile = $this->modx->newObject($this->profileClassKey);
         $profile->fromArray([

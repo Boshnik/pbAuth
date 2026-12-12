@@ -168,4 +168,7 @@ return [
 
     // профиль: логин
     'username_is_others_email' => 'This login matches another user\'s e-mail address. Choose a different one.',
+
+    // подтверждение почты: срок ссылки
+    'verify_email_expired' => 'The confirmation link has expired. Enter your e-mail address and we will send a new one.',
 ];

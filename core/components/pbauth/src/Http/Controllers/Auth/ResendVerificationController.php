@@ -17,9 +17,17 @@ class ResendVerificationController extends AuthController
 {
     public function show()
     {
-        return $this->page('auth', 'resend_verification', [
+        $data = [
             'title' => lang('auth.resend_verification_title'),
-        ]);
+        ];
+
+        // Сюда приводит устаревшая ссылка подтверждения (verifyEmail()).
+        if (!empty($_SESSION[static::VERIFY_EXPIRED])) {
+            unset($_SESSION[static::VERIFY_EXPIRED]);
+            $data['notice_message'] = lang('auth.verify_email_expired');
+        }
+
+        return $this->page('auth', 'resend_verification', $data);
     }
 
     public function resend(Request $request)
@@ -37,12 +45,9 @@ class ResendVerificationController extends AuthController
         $user = $this->findPendingUser($validated['email']);
 
         if ($user) {
-            $token = bin2hex(random_bytes(32));
-            $user->set('remote_key', $token);
-            // Ключ один на подтверждение почты и на сброс пароля, поэтому чужие
-            // данные по нему чистим — иначе ссылка проверялась бы на срок
-            // жизни, назначенный сбросом пароля.
-            $user->set('remote_data', null);
+            // Новый токен со свежим сроком: прежняя ссылка из письма
+            // перестаёт работать, а срок подтверждения продлевается.
+            $token = $this->issueVerifyToken($user);
             $user->save();
 
             $this->sendNotificationEmail([

@@ -42,14 +42,12 @@ class RegisterController extends AuthController
             return response()->error(lang('auth.register_ip_error'), [], 429);
         }
 
-        $token = bin2hex(random_bytes(32));
-
         $user = $this->modx->newObject($this->userClassKey);
         $user->fromArray(array_merge($validated, [
             'class_key' => $user->class_key,
             'active' => 0,
-            'remote_key' => $token,
         ]));
+        $token = $this->issueVerifyToken($user);
 
         $profile = $this->modx->newObject($this->profileClassKey);
         $profile->fromArray($validated);

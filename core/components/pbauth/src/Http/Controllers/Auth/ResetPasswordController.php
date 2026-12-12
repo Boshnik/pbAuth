@@ -8,6 +8,7 @@ use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\ResetToken;
 use Boshnik\PbAuth\Support\SingleSession;
+use Boshnik\PbAuth\Support\Token;
 
 class ResetPasswordController extends AuthController
 {
@@ -77,7 +78,9 @@ class ResetPasswordController extends AuthController
     /**
      * Пользователь, чей `remote_key` годится как токен сброса: найден, активен
      * и срок ссылки не вышел (см. ResetToken). Токен подтверждения почты лежит
-     * в том же поле, но без срока, и сюда не проходит.
+     * в том же поле, но без срока, и сюда не проходит. В базе — хеш токена;
+     * токены, выданные открытым текстом до этого, не принимаются: ссылка
+     * сброса и так живёт час.
      */
     protected function findUserByToken(string $token)
     {
@@ -85,7 +88,7 @@ class ResetPasswordController extends AuthController
             return null;
         }
 
-        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => $token]);
+        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => Token::hash($token)]);
         if (!$user || !ResetToken::usable((bool)$user->get('active'), $user->get('remote_data'), time())) {
             return null;
         }

@@ -5,6 +5,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\Token;
 
 /**
  * Восстановление пароля по ссылке из письма.
@@ -36,10 +37,11 @@ class ForgotPasswordController extends AuthController
         }
 
         if ($user = $this->findResettableUser($validated['email'])) {
-            $token = bin2hex(random_bytes(32));
+            // В базу — хеш, в письмо — сам токен (см. Support\Token).
+            $token = Token::generate();
             $expires = strtotime('+1 hour');
 
-            $user->set('remote_key', $token);
+            $user->set('remote_key', Token::hash($token));
             $user->set('remote_data', json_encode(compact('expires')));
             $user->save();
 

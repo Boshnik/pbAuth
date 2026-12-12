@@ -5,6 +5,10 @@
     <h3 class="text-center">{lang 'auth.form_resend_verification_title'}</h3>
     <p class="text-center">{lang 'auth.form_resend_verification_subtitle'}</p>
 
+    {if $notice_message}
+        <p class="form-message text-center text-warning">{$notice_message|escape}</p>
+    {/if}
+
     {if $success_message}
         <p class="form-message text-center text-success" pb-message>{$success_message|escape}</p>
     {elseif $error_message}

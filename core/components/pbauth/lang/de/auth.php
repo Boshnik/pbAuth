@@ -168,4 +168,7 @@ return [
 
     // профиль: логин
     'username_is_others_email' => 'Dieser Benutzername stimmt mit der E-Mail-Adresse eines anderen Benutzers überein. Wählen Sie einen anderen.',
+
+    // подтверждение почты: срок ссылки
+    'verify_email_expired' => 'Der Bestätigungslink ist abgelaufen. Geben Sie Ihre E-Mail-Adresse ein, und wir senden Ihnen einen neuen.',
 ];

@@ -33,6 +33,10 @@
    the button is shown only to sudo managers; each impersonation is written to
    the manager log; logout and a regular sign-in end the single-session
    exemption
+ - password reset and e-mail confirmation tokens are stored as sha256 in
+   `remote_key`; the e-mail carries the token itself
+ - an e-mail confirmation link expires after `verify_email_ttl` (3 days); an
+   expired link leads to the resend page, a resend issues a fresh link
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
@@ -40,6 +44,11 @@
    `login_rate_limited`, `username_is_others_email`; `username_forbidden_chars`
    has a new text
  - a hand-written `/impersonate/{id}` link without `?token=` answers 403
+ - new key `verify_email_expired`; `form.resendVerification.tpl` shows
+   `$notice_message` — a site with its own copy adds it by hand
+ - code that writes `remote_key` itself must store `Support\Token::hash()`;
+   reset links issued before the update stop working (they live one hour),
+   confirmation links issued before it keep working without a deadline
  - the old limit counters in the MODX cache are no longer read: limits start
    from zero after the update; limit refusals answer 429 instead of 422
  - a return address without a leading `/` (`profile`) now falls back to the

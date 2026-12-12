@@ -11,7 +11,9 @@ use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\SafeRedirect;
 use Boshnik\PbAuth\Support\SingleSession;
 use Boshnik\PbAuth\Support\SocialState;
+use Boshnik\PbAuth\Support\Token;
 use Boshnik\PbAuth\Support\TwoFactor;
+use Boshnik\PbAuth\Support\VerifyToken;
 use PageBlocks\App\Http\Controllers\Controller;
 
 class AuthController extends Controller
@@ -243,13 +245,26 @@ class AuthController extends Controller
         return route('pageTwoFactorChallenge');
     }
 
+    public const VERIFY_EXPIRED = 'pbauth.verify_expired';
+
     public function verifyEmail(string $token)
     {
-        if (!$user = $this->modx->getObject($this->userClassKey, ['remote_key' => $token])) {
+        $user = $this->findUserByVerifyToken($token);
+        if (!$user) {
             return redirect(route('login'));
         }
 
-        if ($user->active) {
+        $state = VerifyToken::state((bool)$user->get('active'), $user->get('remote_data'), time());
+
+        // Ссылка устарела — человеку нужна новая, а не страница входа, на
+        // которой он упрётся в «аккаунт не активирован».
+        if ($state === VerifyToken::EXPIRED) {
+            $_SESSION[static::VERIFY_EXPIRED] = true;
+
+            return redirect(route('pageResendVerification'));
+        }
+
+        if ($state !== VerifyToken::VALID) {
             return redirect(route('login'));
         }
 
@@ -267,6 +282,51 @@ class AuthController extends Controller
         Dispatcher::fire(Dispatcher::AFTER_VERIFY_EMAIL, ['user' => $user]);
 
         return redirect($this->redirectTo('verify_email'));
+    }
+
+    /**
+     * Пользователь по токену из ссылки подтверждения.
+     *
+     * В базе лежит хеш (Token::hash()). Токены, выданные до этого, лежат
+     * открытым текстом с пустым `remote_data` — их ищем вторым шагом, и только
+     * токен нашего вида: короткие коды старых сайтов, перенесённые в
+     * `remote_key`, ссылкой подтверждения не считаются, иначе `/verify-email/5`
+     * активировал бы чужой аккаунт.
+     */
+    protected function findUserByVerifyToken(string $token)
+    {
+        if ($token === '') {
+            return null;
+        }
+
+        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => Token::hash($token)]);
+        if ($user) {
+            return $user;
+        }
+
+        if (!Token::wellFormed($token)) {
+            return null;
+        }
+
+        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => $token]);
+
+        return $user && VerifyToken::legacy($user->get('remote_data')) ? $user : null;
+    }
+
+    /**
+     * Выдаёт пользователю новый токен подтверждения: в `remote_key` — хеш, в
+     * `remote_data` — срок (`verify_email_ttl`). Возвращает исходный токен для
+     * письма. Не сохраняет — это делает вызывающий.
+     */
+    protected function issueVerifyToken($user): string
+    {
+        $token = Token::generate();
+        $ttl = max(60, (int)Config::get('verify_email_ttl', 259200));
+
+        $user->set('remote_key', Token::hash($token));
+        $user->set('remote_data', VerifyToken::remoteData(time() + $ttl));
+
+        return $token;
     }
 
     /**
