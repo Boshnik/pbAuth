@@ -11,6 +11,7 @@ use Boshnik\PbAuth\Social\SocialUser;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\SocialState;
+use Boshnik\PbAuth\Support\TwoFactor;
 
 /**
  * Вход и регистрация через сторонние службы.
@@ -126,7 +127,7 @@ class SocialController extends AuthController
             }
 
             SocialAccounts::link((int)$user->id, $provider, $socialUser);
-            $this->confirmEmail($user, $socialUser);
+            $this->confirmEmail($user, $socialUser, $provider);
 
             return $current ? $this->done('auth.social_linked', $redirect) : $this->signIn($user, $redirect);
         }
@@ -150,7 +151,7 @@ class SocialController extends AuthController
                 }
 
                 SocialAccounts::link((int)$user->id, $provider, $socialUser);
-                $this->confirmEmail($user, $socialUser);
+                $this->confirmEmail($user, $socialUser, $provider);
                 Dispatcher::fire(Dispatcher::SOCIAL_LINKED, ['user' => $user, 'provider' => $provider]);
 
                 return $this->signIn($user, $redirect);
@@ -322,8 +323,16 @@ class SocialController extends AuthController
      * Адрес сверяем: `emailVerified` относится к почте у провайдера, а на сайте
      * у аккаунта может быть записана другая — подтверждать тогда нечего. Токен
      * гасим заодно: письмо со ссылкой после этого недействительно.
+     *
+     * Неактивный аккаунт мог завести не владелец почты: зарегистрировался на
+     * чужой адрес и не подтвердил. Пароль, второй фактор и привязки других
+     * сетей у такого аккаунта — его, и активировать аккаунт вместе с ними
+     * значит отдать владельцу почты аккаунт, в который атакующий войдёт своим
+     * паролем. Поэтому до активации всё это сбрасывается: пароль случайный
+     * (свой владелец задаст восстановлением), второй фактор выключен, остаётся
+     * привязка только той сети, через которую пришли.
      */
-    protected function confirmEmail($user, SocialUser $socialUser): void
+    protected function confirmEmail($user, SocialUser $socialUser, string $provider = ''): void
     {
         if ($user->get('active') || !$socialUser->emailVerified || !$socialUser->hasEmail()) {
             return;
@@ -334,10 +343,22 @@ class SocialController extends AuthController
             return;
         }
 
+        $user->set('password', bin2hex(random_bytes(16)));
         $user->set('active', true);
         $user->set('remote_key', null);
         $user->set('remote_data', null);
         $user->save();
+
+        SocialAccounts::markPasswordless($user);
+        TwoFactor::disable($user);
+
+        $others = PbaSocialAccount::query()->where('user_id', (int)$user->get('id'));
+        if ($provider !== '') {
+            $others->where(function ($query) use ($provider, $socialUser) {
+                $query->where('provider', '!=', $provider)->orWhere('provider_id', '!=', $socialUser->id);
+            });
+        }
+        $others->delete();
     }
 
     protected function joinGroups($user): void

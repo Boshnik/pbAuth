@@ -37,6 +37,11 @@
    `remote_key`; the e-mail carries the token itself
  - an e-mail confirmation link expires after `verify_email_ttl` (3 days); an
    expired link leads to the resend page, a resend issues a fresh link
+ - signing in through a provider with a verified e-mail of an unconfirmed
+   account resets its password, two-factor and other social links before
+   activating it
+ - registering with the login or e-mail of an unconfirmed account whose
+   confirmation link has expired removes that account with its social links
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

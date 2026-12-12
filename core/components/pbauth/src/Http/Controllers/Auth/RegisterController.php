@@ -5,7 +5,9 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PbAuth\Support\AccountCleanup;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\StaleRegistration;
 
 class RegisterController extends AuthController
 {
@@ -31,6 +33,10 @@ class RegisterController extends AuthController
         if ($this->registerLimitReached($request)) {
             return response()->error(lang('auth.register_ip_error'), [], 429);
         }
+
+        // До валидации: правила уникальности (у сайта они могут быть свои)
+        // иначе отвергли бы логин или почту, которые держит мёртвая заявка.
+        $this->releaseStaleRegistrations((string)$request->input('username'), (string)$request->input('email'));
 
         $validated = $request->validate(Config::rules('register'));
 
@@ -79,6 +85,51 @@ class RegisterController extends AuthController
         ]);
 
         return response()->success(lang('auth.register_success'));
+    }
+
+    /**
+     * Освобождает логин и почту от неподтверждённых аккаунтов с истёкшей
+     * ссылкой подтверждения (StaleRegistration::removable()) и возвращает,
+     * сколько удалено.
+     *
+     * Без этого регистрация на чужую почту без подтверждения навсегда
+     * занимала адрес: настоящий владелец не мог зарегистрироваться, а
+     * повторная ссылка или вход соцсетью отдали бы ему аккаунт с чужим
+     * паролем. Перенесённых и заведённых не через pbAuth это не касается —
+     * срока у их ссылки нет.
+     */
+    protected function releaseStaleRegistrations(string $username, string $email): int
+    {
+        $candidates = [];
+
+        $username = trim($username);
+        if ($username !== '' && $user = $this->modx->getObject($this->userClassKey, ['username' => $username])) {
+            $candidates[(int)$user->get('id')] = $user;
+        }
+
+        $email = trim($email);
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            foreach ($this->modx->getIterator($this->profileClassKey, ['email' => $email]) as $profile) {
+                if ($user = $profile->getOne('User')) {
+                    $candidates[(int)$user->get('id')] = $user;
+                }
+            }
+        }
+
+        $removed = 0;
+        foreach ($candidates as $id => $user) {
+            if (!StaleRegistration::removable((bool)$user->get('active'), $user->get('remote_data'), time(), (bool)$user->get('sudo'))) {
+                continue;
+            }
+
+            AccountCleanup::forget($id);
+            if ($user->remove()) {
+                $removed++;
+                $this->modx->log(\modX::LOG_LEVEL_ERROR, "[pbAuth] Удалён неподтверждённый аккаунт {$id} с истёкшей ссылкой: логин или почту заняла новая регистрация");
+            }
+        }
+
+        return $removed;
     }
 
     protected function registerLimitKey(Request $request): string
