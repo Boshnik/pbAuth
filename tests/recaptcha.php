@@ -59,7 +59,7 @@ echo PHP_EOL, '--- Контроллер ---', PHP_EOL;
 $controller = (string) file_get_contents(__DIR__ . '/../core/components/pbauth/src/Http/Controllers/Auth/RegisterController.php');
 check('смотрит на ключ PageBlocks', str_contains($controller, "Recaptcha::ownCheckNeeded(\$secret_key, (string)config('pageblocks_recaptcha_secret_key'))"));
 check('remoteip из Request::ip()', str_contains($controller, '$this->recaptchaIp = $request->ip();'));
-check('REMOTE_ADDR напрямую не читается', !str_contains($controller, "$_SERVER['REMOTE_ADDR']"));
+check('REMOTE_ADDR напрямую не читается', !str_contains($controller, '$_SERVER[\'REMOTE_ADDR\']'));
 check("к \$result['score'] вслепую не обращается", !str_contains($controller, "['score']"));
 
 echo PHP_EOL, $fail === 0 ? 'Все проверки прошли' : "Провалов: {$fail}", PHP_EOL;
