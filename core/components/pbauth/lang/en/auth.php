@@ -159,4 +159,7 @@ return [
 
     // single session
     'session_taken_over' => 'You have been signed out: the same account was used to sign in elsewhere.',
+
+    // вход: один ответ на неизвестный логин и неверный пароль
+    'login_invalid' => 'Incorrect login or password.',
 ];

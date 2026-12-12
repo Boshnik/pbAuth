@@ -159,4 +159,7 @@ return [
 
     // single session
     'session_taken_over' => 'Sie wurden abgemeldet: dasselbe Konto wurde anderswo angemeldet.',
+
+    // вход: один ответ на неизвестный логин и неверный пароль
+    'login_invalid' => 'Benutzername oder Passwort ist falsch.',
 ];

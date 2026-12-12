@@ -20,19 +20,12 @@ class LoginController extends AuthController
     {
         $request->validate(Config::rules('login'));
 
-        $user = $this->modx->getObject($this->userClassKey, ['username' => $request->username]);
+        $user = $this->findLoginUser((string)$request->username);
         if (!$user) {
-            $profile = $this->modx->getObject($this->profileClassKey, ['email' => $request->username])
-                ?: $this->findByPhone($request->username);
-
-            if (!$profile || !$user = $profile->getOne('User')) {
-                return response()->error('', [
-                    'username' => $this->modx->lexicon('user_err_nf'),
-                ]);
-            }
-
-            $request->username = $user->username;
+            return $this->invalidCredentials();
         }
+
+        $request->username = $user->username;
 
         if ($this->requiresTwoFactor($user)) {
             return $this->startTwoFactorChallenge($user, $request);
@@ -47,6 +40,10 @@ class LoginController extends AuthController
         ]);
 
         if ($response->isError()) {
+            if ($this->isWrongPassword($response)) {
+                return $this->invalidCredentials();
+            }
+
             return $this->getProcessorError($response);
         }
 
@@ -57,6 +54,55 @@ class LoginController extends AuthController
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user]);
 
         return response()->success('', $this->loginRedirect($request));
+    }
+
+    /**
+     * Кого пытаются впустить: логин, затем почта, затем телефон.
+     */
+    protected function findLoginUser(string $login)
+    {
+        if ($login === '') {
+            return null;
+        }
+
+        $user = $this->modx->getObject($this->userClassKey, ['username' => $login]);
+        if ($user) {
+            return $user;
+        }
+
+        $profile = $this->modx->getObject($this->profileClassKey, ['email' => $login])
+            ?: $this->findByPhone($login);
+
+        return $profile ? $profile->getOne('User') : null;
+    }
+
+    /**
+     * Один ответ на «нет такого пользователя» и «пароль не подошёл»: то же
+     * поле, тот же текст. Иначе форма входа отвечала бы на вопрос, есть ли на
+     * сайте такой логин, почта или телефон.
+     */
+    protected function invalidCredentials()
+    {
+        return response()->error('', [
+            'password' => lang('auth.login_invalid'),
+        ]);
+    }
+
+    /**
+     * Процессор MODX отвечает на неверный пароль готовой строкой, а не кодом,
+     * поэтому узнаём его по тексту. Блокировку и неактивность он сообщает
+     * другими строками, и они уходят человеку как есть.
+     */
+    protected function isWrongPassword($response): bool
+    {
+        $this->modx->lexicon->load('core:login');
+
+        $message = (string)$response->getMessage();
+
+        return $message !== '' && in_array($message, [
+            $this->modx->lexicon('login_username_password_incorrect'),
+            $this->modx->lexicon('login_cannot_locate_account'),
+        ], true);
     }
 
     /**
@@ -101,9 +147,7 @@ class LoginController extends AuthController
         if (!$user->passwordMatches($request->password)) {
             $this->failedLogin($user);
 
-            return response()->error('', [
-                'password' => $this->modx->lexicon('login_username_password_incorrect'),
-            ]);
+            return $this->invalidCredentials();
         }
 
         return response()->success('', $this->beginTwoFactor($user, $this->loginRedirect($request)));

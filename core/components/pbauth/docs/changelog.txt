@@ -15,10 +15,12 @@
    `failed_login_attempts` and blocks like the MODX login
  - the return address after sign-in accepts only a local path: `/\host`,
    `\/host` and control characters are rejected
+ - sign-in answers an unknown login and a wrong password with the same message
+   on the same field, the two-factor path included
 
 ### Upgrading
- - new keys `account_blocked` and `account_inactive` in `lang/*/auth.php`: a site
-   that edited its copy in `core/App/lang/` adds them by hand
+ - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
+   adds them by hand: `account_blocked`, `account_inactive`, `login_invalid`
  - a return address without a leading `/` (`profile`) now falls back to the
    default redirect instead of becoming `/profile`
 
