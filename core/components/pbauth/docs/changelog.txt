@@ -67,6 +67,11 @@
  - registration skips its own reCAPTCHA check when
    `pageblocks_recaptcha_secret_key` is set; a reply without `score` (v2) is
    accepted; `remoteip` honours trusted proxies
+ - a social sign-up downloads the provider's picture into `avatar_path`
+   (https only, up to 2 MB, jpeg/png/webp) instead of storing its URL in
+   `photo`
+ - replacing or deleting the profile photo removes the old file when it lies
+   in the user's own `avatar_path` directory
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

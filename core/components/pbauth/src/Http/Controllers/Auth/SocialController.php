@@ -9,6 +9,7 @@ use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Social\SocialUser;
 use Boshnik\PbAuth\Support\AccountAccess;
+use Boshnik\PbAuth\Support\Avatar;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\SocialState;
 use Boshnik\PbAuth\Support\TwoFactor;
@@ -291,10 +292,14 @@ class SocialController extends AuthController
         $token = $emailVerified ? '' : $this->issueVerifyToken($user);
 
         $profile = $this->modx->newObject($this->profileClassKey);
+        // Фото провайдера в профиль не пишется адресом: колонка - 255 знаков,
+        // а адреса Facebook длиннее, и чужой хост в `src` получал бы IP
+        // каждого, кто видит картинку. Файл скачивается к себе после
+        // сохранения - каталог аватаров называется по id.
         $profile->fromArray([
             'email' => $socialUser->email,
             'fullname' => $socialUser->nickname,
-            'photo' => $socialUser->avatar,
+            'photo' => '',
         ]);
         $user->addOne($profile, 'Profile');
 
@@ -312,6 +317,7 @@ class SocialController extends AuthController
         SocialAccounts::link((int)$user->id, $provider, $socialUser);
         SocialAccounts::markPasswordless($user);
         $this->joinGroups($user);
+        $this->storeAvatar($user, $profile, $socialUser->avatar);
 
         Dispatcher::fire(Dispatcher::AFTER_REGISTER, [
             'user' => $user,
@@ -381,6 +387,25 @@ class SocialController extends AuthController
             });
         }
         $others->delete();
+    }
+
+    /**
+     * Картинку провайдера - к себе в каталог аватаров (Support\Avatar::download).
+     * Не скачалась - фото остаётся пустым, регистрация идёт дальше.
+     */
+    protected function storeAvatar($user, $profile, string $url): void
+    {
+        if ($url === '') {
+            return;
+        }
+
+        $photo = Avatar::download($url, (string)Config::get('avatar_path'), (int)$user->get('id'), MODX_BASE_PATH);
+        if ($photo === '') {
+            return;
+        }
+
+        $profile->set('photo', $photo);
+        $profile->save();
     }
 
     protected function joinGroups($user): void

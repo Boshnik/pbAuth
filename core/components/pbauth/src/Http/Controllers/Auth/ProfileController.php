@@ -6,6 +6,7 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PbAuth\Models\PbaSocialAccount;
+use Boshnik\PbAuth\Support\Avatar;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\EmailChange;
 use Boshnik\PbAuth\Support\Token;
@@ -103,6 +104,7 @@ class ProfileController extends AuthController
         // бы, что картинку в чужом профиле выбирает тот, кто отправил запрос.
         // Третий случай - не трогать: ключа в `$validated` нет, и `fromArray()`
         // оставляет сохранённое как есть.
+        $oldPhoto = (string)$profile->get('photo');
         if ($request->hasFile('newphoto')) {
             $path = strtr(Config::get('avatar_path'), [':user_id' => $user->id]);
             $photo = $request->file('newphoto')->store($path);
@@ -137,7 +139,16 @@ class ProfileController extends AuthController
         ]);
 
         $user->save();
-        $profile->save();
+        $saved = $profile->save();
+
+        // Прежний файл заменён или удалён - убираем его с диска, иначе он
+        // копится навсегда и после «удалить фото» открывается по прямой
+        // ссылке. Только из каталога аватаров этого пользователя
+        // (Avatar::removablePath): перенесённые фото и общие заглушки живут в
+        // других местах и не трогаются.
+        if ($saved && array_key_exists('photo', $validated) && (string)$profile->get('photo') !== $oldPhoto) {
+            Avatar::remove($oldPhoto, (string)Config::get('avatar_path'), (int)$user->id, MODX_BASE_PATH);
+        }
 
         Dispatcher::fire(Dispatcher::AFTER_PROFILE_UPDATE, [
             'user' => $user,
