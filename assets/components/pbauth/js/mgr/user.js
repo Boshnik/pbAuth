@@ -3,7 +3,8 @@
  *
  * Две штуки, каждая включается отдельно:
  *   «Авторизоваться на сайте» — открывает сайт под этим пользователем
- *                               (см. ImpersonateController, нужна сессия sudo);
+ *                               (см. ImpersonateController, нужна сессия sudo
+ *                               и метка pbAuth.mgr.impersonateToken);
  *   «Посмотреть на сайте»     — открывает публичную страницу пользователя по
  *                               шаблону из системной настройки pbauth_user_page.
  *
@@ -26,9 +27,11 @@ Ext.onReady(function () {
         return;
     }
 
+    // Метку выдаёт страница менеджера; без неё адрес отвечает 403, чтобы
+    // вход под пользователем нельзя было подсунуть менеджеру ссылкой.
     var openImpersonate = function (id) {
-        if (id) {
-            window.open('/impersonate/' + id, '_blank');
+        if (id && cfg.impersonateToken) {
+            window.open('/impersonate/' + id + '?token=' + encodeURIComponent(cfg.impersonateToken), '_blank');
         }
     };
 

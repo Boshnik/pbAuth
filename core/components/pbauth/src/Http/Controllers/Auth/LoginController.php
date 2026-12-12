@@ -54,7 +54,9 @@ class LoginController extends AuthController
         }
 
         // Обычный вход идёт через процессор MODX, а он про наш учёт сессий не
-        // знает — закрепляем сами.
+        // знает — закрепляем сами. Пометка входа менеджера под пользователем,
+        // если сессия её несла, к этому входу не относится.
+        SingleSession::release();
         SingleSession::claim($user);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user]);
@@ -258,6 +260,8 @@ class LoginController extends AuthController
     {
         $user = $this->modx->user;
         $this->modx->runProcessor($this->getProccesorPath('logout'));
+
+        SingleSession::release();
 
         Dispatcher::fire(Dispatcher::AFTER_LOGOUT, ['user' => $user]);
 

@@ -50,6 +50,16 @@ class SingleSession
         $_SESSION[static::EXEMPT] = true;
     }
 
+    /**
+     * Снимает пометку: выход или обычный вход в этой же сессии. Иначе после
+     * входа менеджера под пользователем сессия так и оставалась бы вне
+     * проверки — и для того же пользователя, и для любого следующего.
+     */
+    public static function release(): void
+    {
+        unset($_SESSION[static::EXEMPT]);
+    }
+
     public static function isExempt(): bool
     {
         return !empty($_SESSION[static::EXEMPT]);

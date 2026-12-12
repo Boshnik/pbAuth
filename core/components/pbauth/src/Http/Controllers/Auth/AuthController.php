@@ -21,6 +21,13 @@ class AuthController extends Controller
 
     protected int $modxVersion = 3;
 
+    /**
+     * Не снимать с сессии пометку SingleSession::EXEMPT при входе. Ставит
+     * только вход менеджера под пользователем; любой другой вход пометку
+     * снимает.
+     */
+    protected bool $keepSessionExempt = false;
+
     public function __construct(\modX $modx)
     {
         parent::__construct($modx);
@@ -199,6 +206,10 @@ class AuthController extends Controller
             $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] Отказано в сессии неактивному или заблокированному пользователю ' . (int)($user->id ?? 0));
 
             return;
+        }
+
+        if (!$this->keepSessionExempt) {
+            SingleSession::release();
         }
 
         $defaultContext = $this->modx->context->key ?? 'web';

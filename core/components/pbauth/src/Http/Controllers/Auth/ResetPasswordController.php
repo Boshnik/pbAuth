@@ -68,6 +68,7 @@ class ResetPasswordController extends AuthController
         }
 
         // Процессор MODX про наш учёт сессий не знает — закрепляем сами.
+        SingleSession::release();
         SingleSession::claim($user);
 
         return response()->success('', $this->redirectTo('reset_password'));

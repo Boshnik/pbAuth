@@ -3,6 +3,7 @@
 namespace Boshnik\PbAuth\Events;
 
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\ImpersonateToken;
 
 /**
  * Подключает в менеджере кнопки на пользователя: «Авторизоваться на сайте» и
@@ -16,7 +17,10 @@ class OnManagerPageBeforeRender extends Event
 {
     public function run(): void
     {
-        $impersonate = (bool)Config::get('impersonate_enabled', true);
+        // Кнопку видит только тот, кому контроллер всё равно откроет вход, —
+        // менеджер с флагом sudo. Остальным она дала бы только «Недостаточно
+        // прав».
+        $impersonate = (bool)Config::get('impersonate_enabled', true) && $this->isSudo();
         $userPage = trim((string)$this->modx->getOption('pbauth_user_page', null, ''));
 
         // Обе возможности выключены — грузить нечего.
@@ -39,6 +43,8 @@ class OnManagerPageBeforeRender extends Event
 
         $config = [
             'impersonate' => $impersonate,
+            // Без метки /impersonate/{id} отвечает 403 (см. ImpersonateToken).
+            'impersonateToken' => $impersonate ? ImpersonateToken::issue() : '',
             'userPage' => $userPage,
             // На странице пользователя шаблон может содержать {username}, а из
             // ExtJS его достать неоткуда — подставляем здесь.
@@ -58,6 +64,13 @@ class OnManagerPageBeforeRender extends Event
         $this->modx->regClientStartupScript(
             $assetsUrl . "components/pbauth/js/mgr/user.js?v={$version}"
         );
+    }
+
+    protected function isSudo(): bool
+    {
+        $user = $this->modx->user ?? null;
+
+        return $user && !empty($user->id) && (bool)$user->get('sudo');
     }
 
     /**

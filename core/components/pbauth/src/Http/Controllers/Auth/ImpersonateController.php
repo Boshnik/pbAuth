@@ -5,15 +5,18 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\ImpersonateToken;
 use Boshnik\PbAuth\Support\SingleSession;
 
 /**
  * «Авторизоваться на сайте» из менеджера MODX.
  *
- * Менеджер и фронт делят одну PHP-сессию, поэтому проверять что-то ещё не нужно:
- * авторизацией служит сама сессия. Убеждаемся, что в ней есть токен mgr-контекста
- * и принадлежит он пользователю с флагом sudo, — и логиним выбранного
- * пользователя в web. Ни токенов выпускать, ни хранить их не требуется.
+ * Менеджер и фронт делят одну PHP-сессию, поэтому авторизацией служит сама
+ * сессия: в ней должен быть токен mgr-контекста, принадлежащий пользователю с
+ * флагом sudo. Этого мало: адрес открывается GET-ом, и без метки его сделала
+ * бы за менеджера любая картинка на сайте. Метку кладёт в сессию страница
+ * менеджера (OnManagerPageBeforeRender) и подставляет в ссылку кнопка; здесь
+ * она сверяется (ImpersonateToken).
  */
 class ImpersonateController extends AuthController
 {
@@ -21,6 +24,10 @@ class ImpersonateController extends AuthController
     {
         if (!Config::get('impersonate_enabled', true)) {
             abort(404);
+        }
+
+        if (!ImpersonateToken::verify($request->get('token'))) {
+            abort(403, lang('auth.impersonate_denied'));
         }
 
         $mgrUserId = (int)($_SESSION['modx.user.contextTokens']['mgr'] ?? 0);
@@ -45,10 +52,16 @@ class ImpersonateController extends AuthController
         }
 
         // Помечаем до входа: иначе claim() перепишет закреплённую сессию на
-        // менеджерскую и настоящего пользователя выкинет.
+        // менеджерскую и настоящего пользователя выкинет. authenticate() снял
+        // бы пометку, как при обычном входе, — здесь её сохраняем.
         SingleSession::exempt();
+        $this->keepSessionExempt = true;
 
         $this->authenticate($target);
+
+        // В журнал менеджера: кто, под кем и когда — иначе действия на сайте от
+        // имени пользователя потом не отличить от его собственных.
+        $this->modx->logManagerAction('pbauth_impersonate', $this->userClassKey, $target->get('id'), $manager->get('id'));
 
         Dispatcher::fire(Dispatcher::AFTER_IMPERSONATE, [
             'user' => $target,
