@@ -64,6 +64,9 @@
    a social network is asked for the code only
  - a social link whose user no longer exists is removed on sign-in instead of
    failing every time
+ - registration skips its own reCAPTCHA check when
+   `pageblocks_recaptcha_secret_key` is set; a reply without `score` (v2) is
+   accepted; `remoteip` honours trusted proxies
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`

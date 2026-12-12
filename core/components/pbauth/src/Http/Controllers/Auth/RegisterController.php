@@ -7,6 +7,7 @@ use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\AccountCleanup;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\Recaptcha;
 use Boshnik\PbAuth\Support\StaleRegistration;
 
 class RegisterController extends AuthController
@@ -20,10 +21,13 @@ class RegisterController extends AuthController
 
     public function register(Request $request)
     {
-        $secret_key = config('pbauth_recaptcha_secret_key');
-        if (!empty($secret_key)) {
+        // Своя проверка - только если не проверяет PageBlocks: его middleware
+        // уже потратил одноразовый токен, и второй запрос с ним всегда падает.
+        $secret_key = (string)config('pbauth_recaptcha_secret_key');
+        if (Recaptcha::ownCheckNeeded($secret_key, (string)config('pageblocks_recaptcha_secret_key'))) {
             $captcha = $request->input('g-recaptcha-response');
-            if (empty($captcha) || !$this->verifyRecaptcha($captcha, $secret_key)) {
+            $this->recaptchaIp = $request->ip();
+            if (empty($captcha) || !is_string($captcha) || !$this->verifyRecaptcha($captcha, $secret_key)) {
                 return response()->error(lang('auth.recaptcha_failed'));
             }
         }
@@ -155,33 +159,15 @@ class RegisterController extends AuthController
         }
     }
 
+    /**
+     * Адрес посетителя для `remoteip` - из Request::ip(), то есть с учётом
+     * доверенных прокси PageBlocks, а не голый REMOTE_ADDR. Свойством, а не
+     * параметром: сигнатуру verifyRecaptcha() могли переопределить наследники.
+     */
+    protected string $recaptchaIp = '';
+
     protected function verifyRecaptcha(string $token, string $secret): bool
     {
-        if (empty($secret) || empty($token)) {
-            return false;
-        }
-
-        $url = 'https://www.google.com/recaptcha/api/siteverify';
-        $data = [
-            'secret' => $secret,
-            'response' => $token,
-            'remoteip' => $_SERVER['REMOTE_ADDR'] ?? null,
-        ];
-
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($data));
-
-        $response = curl_exec($ch);
-        curl_close($ch);
-
-        if (!$response) {
-            return false;
-        }
-
-        $result = json_decode($response, true);
-        return isset($result['success']) && $result['success'] === true && $result['score'] >= 0.5;
+        return Recaptcha::verify($token, $secret, $this->recaptchaIp);
     }
 }

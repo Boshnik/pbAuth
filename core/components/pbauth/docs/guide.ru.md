@@ -1302,7 +1302,7 @@ return [
 |---|---|
 | `pbauth_recaptcha_service` | какой антиспам используется |
 | `pbauth_recaptcha_public_key` | Site key от Google reCAPTCHA v3 |
-| `pbauth_recaptcha_secret_key` | Secret key. **Пока он пуст, reCAPTCHA не проверяется** |
+| `pbauth_recaptcha_secret_key` | Secret key. **Пока он пуст, reCAPTCHA не проверяется.** Если задан и `pageblocks_recaptcha_secret_key`, токен проверяет PageBlocks на каждом POST, и регистрация второй раз его не проверяет (токен одноразовый) |
 | `pbauth_user_page` | адрес публичной страницы пользователя, `{id}` и `{username}`. Пусто — кнопки «Посмотреть на сайте» нет |
 
 Ключи берутся в [панели Google reCAPTCHA](https://www.google.com/recaptcha/admin).
