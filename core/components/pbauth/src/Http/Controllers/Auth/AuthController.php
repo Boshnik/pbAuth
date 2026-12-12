@@ -22,8 +22,6 @@ class AuthController extends Controller
     public $userClassKey = \modUser::class;
     public $profileClassKey = \modUserProfile::class;
 
-    protected int $modxVersion = 3;
-
     /**
      * Не снимать с сессии пометку SingleSession::EXEMPT при входе. Ставит
      * только вход менеджера под пользователем; любой другой вход пометку
@@ -35,8 +33,6 @@ class AuthController extends Controller
     {
         parent::__construct($modx);
 
-        $this->modxVersion = (int)($this->modx->getVersionData()['version'] ?? 3);
-
         $this->modx->lexicon->load('core:default');
         $this->modx->lexicon->load('core:user');
     }
@@ -44,11 +40,11 @@ class AuthController extends Controller
     public function getProccesorPath(string $name): string
     {
         $map = [
-            'login' => ['security/login', 'Security/Login'],
-            'logout' => ['security/logout', 'Security/Logout'],
+            'login' => 'Security/Login',
+            'logout' => 'Security/Logout',
         ];
 
-        return $map[$name][$this->modxVersion === 3 ? 1 : 0] ?? '';
+        return $map[$name] ?? '';
     }
 
     /**

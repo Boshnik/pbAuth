@@ -83,6 +83,8 @@
    `controllers.confirm_password` and its five `lang` keys
  - system setting `pbauth_recaptcha_service`: it was never read; an installed
    site keeps its row
+ - `AuthController::$modxVersion` and the MODX 2 processor paths:
+   `getProccesorPath()` returns the MODX 3 path
 
 ### Upgrading
  - new keys in `lang/*/auth.php`, a site with its own copy in `core/App/lang/`
