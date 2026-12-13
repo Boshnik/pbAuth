@@ -373,7 +373,7 @@ class TwoFactorController extends AuthController
         }
 
         try {
-            return QrCode::svgParts($uri, 200);
+            return QrCode::svgParts($uri, (int)Config::get('two_factor_qr_module', QrCode::DEFAULT_MODULE));
         } catch (\Throwable $e) {
             $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] QR-код второго фактора не построен: ' . $e->getMessage());
 

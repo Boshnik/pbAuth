@@ -13,7 +13,10 @@
 
 final class QrReader
 {
-    /** Информация формата уровня M по маскам 0–7 — таблица C.1 стандарта. */
+    /** Информация формата уровня L по маскам 0–7 — таблица C.1 стандарта. */
+    public const FORMAT_L = [0x77C4, 0x72F3, 0x7DAA, 0x789D, 0x662F, 0x6318, 0x6C41, 0x6976];
+
+    /** Уровня M — чтобы отличить код не того уровня от испорченного. */
     public const FORMAT_M = [0x5412, 0x5125, 0x5E7C, 0x5B4B, 0x45F9, 0x40CE, 0x4F97, 0x4AA0];
 
     /** Информация о версии 7–15 — таблица D.1 стандарта. */
@@ -22,23 +25,23 @@ final class QrReader
         12 => 0x0C762, 13 => 0x0D847, 14 => 0x0E60D, 15 => 0x0F928,
     ];
 
-    /** Уровень M: [коррекция в блоке, [длины блоков данных…]] — таблица 9 стандарта. */
-    public const BLOCKS_M = [
-        1 => [10, [16]],
-        2 => [16, [28]],
-        3 => [26, [44]],
-        4 => [18, [32, 32]],
-        5 => [24, [43, 43]],
-        6 => [16, [27, 27, 27, 27]],
-        7 => [18, [31, 31, 31, 31]],
-        8 => [22, [38, 38, 39, 39]],
-        9 => [22, [36, 36, 36, 37, 37]],
-        10 => [26, [43, 43, 43, 43, 44]],
-        11 => [30, [50, 51, 51, 51, 51]],
-        12 => [22, [36, 36, 36, 36, 36, 36, 37, 37]],
-        13 => [22, [37, 37, 37, 37, 37, 37, 37, 37, 38]],
-        14 => [24, [40, 40, 40, 40, 41, 41, 41, 41, 41]],
-        15 => [24, [41, 41, 41, 41, 41, 42, 42, 42, 42, 42]],
+    /** Уровень L: [коррекция в блоке, [длины блоков данных…]] — таблица 9 стандарта. */
+    public const BLOCKS_L = [
+        1 => [7, [19]],
+        2 => [10, [34]],
+        3 => [15, [55]],
+        4 => [20, [80]],
+        5 => [26, [108]],
+        6 => [18, [68, 68]],
+        7 => [20, [78, 78]],
+        8 => [24, [97, 97]],
+        9 => [30, [116, 116]],
+        10 => [18, [68, 68, 69, 69]],
+        11 => [20, [81, 81, 81, 81]],
+        12 => [24, [92, 92, 93, 93]],
+        13 => [26, [107, 107, 107, 107]],
+        14 => [30, [115, 115, 115, 116]],
+        15 => [22, [87, 87, 87, 87, 87, 88]],
     ];
 
     /** Сколько модулей остаётся после последнего кодового слова — таблица 1. */
@@ -149,7 +152,7 @@ final class QrReader
     }
 
     /**
-     * Маска по формату: обе копии обязаны совпасть и быть кодом уровня M.
+     * Маска по формату: обе копии обязаны совпасть и быть кодом уровня L.
      */
     public static function mask(array $matrix): int
     {
@@ -161,9 +164,13 @@ final class QrReader
             throw new RuntimeException(sprintf('копии формата расходятся: %04x и %04x', $a, $b));
         }
 
-        $mask = array_search($a, static::FORMAT_M, true);
+        if (in_array($a, static::FORMAT_M, true)) {
+            throw new RuntimeException(sprintf('формат %04x — уровень M, ждали L', $a));
+        }
+
+        $mask = array_search($a, static::FORMAT_L, true);
         if ($mask === false) {
-            throw new RuntimeException(sprintf('формат %04x — не код уровня M', $a));
+            throw new RuntimeException(sprintf('формат %04x — не код уровня L', $a));
         }
 
         return $mask;
@@ -251,7 +258,7 @@ final class QrReader
         }
 
         $bits = static::dataBits($matrix, $version, $mask);
-        [$ecLength, $lengths] = static::BLOCKS_M[$version];
+        [$ecLength, $lengths] = static::BLOCKS_L[$version];
         $total = array_sum($lengths) + $ecLength * count($lengths);
 
         if (intdiv(count($bits), 8) !== $total || count($bits) % 8 !== static::REMAINDER_BITS[$version]) {
@@ -364,6 +371,14 @@ final class QrReader
         return ($a && $b) ? static::$gfExp[(static::$gfLog[$a] + static::$gfLog[$b]) % 255] : 0;
     }
 
+    /** α^k в GF(256) — для эталонов порождающих многочленов. */
+    public static function alpha(int $k): int
+    {
+        static::gf();
+
+        return static::$gfExp[$k % 255];
+    }
+
     private static function gf(): void
     {
         if (static::$gfExp) {
@@ -455,7 +470,7 @@ final class QrReader
 
         foreach (static::formatCells($size) as $cells) {
             foreach ($cells as $k => [$r, $c]) {
-                $matrix[$r][$c] = ((static::FORMAT_M[$to] >> (14 - $k)) & 1) === 1;
+                $matrix[$r][$c] = ((static::FORMAT_L[$to] >> (14 - $k)) & 1) === 1;
             }
         }
 

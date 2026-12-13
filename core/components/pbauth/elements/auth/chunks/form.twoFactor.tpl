@@ -108,7 +108,7 @@
                 {if $otpauth_qr}
                     <div class="mt-2 mb-2">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {$otpauth_qr.view|escape} {$otpauth_qr.view|escape}"
-                             width="{$otpauth_qr.size|escape}" height="{$otpauth_qr.size|escape}" shape-rendering="crispEdges"
+                             width="{$otpauth_qr.size|escape}" height="{$otpauth_qr.size|escape}" shape-rendering="crispEdges" style="max-width:100%;height:auto"
                              role="img" aria-label="{lang 'auth.two_factor_qr_alt'}" data-pbauth-totp-qr>
                             <rect width="{$otpauth_qr.view|escape}" height="{$otpauth_qr.view|escape}" fill="#fff"/>
                             <path fill="#000" d="{$otpauth_qr.path|escape}"/>

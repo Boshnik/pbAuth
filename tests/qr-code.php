@@ -5,11 +5,13 @@
  * Настоящего сканера на машинах нет, поэтому проверка из четырёх слоёв:
  *
  * - Рид — Соломон на известных эталонах: «HELLO WORLD» 1-M и 1-Q из
- *   разборов стандарта и «01234567» 1-M из приложения I стандарта. Данные
- *   «HELLO WORLD» собираются здесь же алфавитно-цифровым режимом, которого в
- *   кодировщике нет, — так проверяется и добивка 0xEC 0x11;
+ *   разборов стандарта, «01234567» 1-M из приложения I стандарта и
+ *   порождающие многочлены степеней 7, 10 и 13 из приложения A (уровень L
+ *   версий 1–2 и 1-Q). Данные «HELLO WORLD» собираются здесь же
+ *   алфавитно-цифровым режимом, которого в кодировщике нет, — так
+ *   проверяется и добивка 0xEC 0x11;
  * - поток данных байтового режима, собранный здесь строкой из нулей и единиц,
- *   против кодировщика; ёмкости версий против таблицы 7 стандарта;
+ *   против кодировщика; ёмкости версий уровня L против таблицы 7 стандарта;
  * - информация формата и версии против таблиц C.1 и D.1, структура матрицы:
  *   поисковые узоры, синхронизация, тёмный модуль, выравнивающие узоры на
  *   местах, вычисленных формулой, а не таблицей кодировщика;
@@ -19,15 +21,19 @@
  *   у выбранной наименьший штраф, посчитанный читателем.
  *
  * Что это не доказывает: что телефон код прочтёт. Сканированием на dev это
- * проверяет человек — tests/output/qr-sample.svg.
+ * проверяет человек — tests/output/qr-sample.svg. Поэтому здесь же то, что
+ * сканированию помогает: уровень L, короткая ссылка Totp::uri() и целое
+ * число пикселей на модуль.
  *
  *   php tests/qr-code.php
  */
 
 require __DIR__ . '/../core/components/pbauth/src/Support/QrCode.php';
+require __DIR__ . '/../core/components/pbauth/src/Support/Totp.php';
 require __DIR__ . '/support/qr-reader.php';
 
 use Boshnik\PbAuth\Support\QrCode;
+use Boshnik\PbAuth\Support\Totp;
 
 $fail = 0;
 
@@ -88,12 +94,22 @@ check('«HELLO WORLD» 1-Q: коррекция', QrCode::reedSolomon($helloQ, 13
 $iso = [16, 32, 12, 86, 97, 128, 236, 17, 236, 17, 236, 17, 236, 17, 236, 17];
 check('«01234567» 1-M (прил. I): коррекция', QrCode::reedSolomon($iso, 10) === [165, 36, 212, 193, 237, 54, 199, 135, 44, 85]);
 
+// Остаток x^n по модулю g(x) — это сам g(x) без старшего члена.
+$generators = [
+    7 => [87, 229, 146, 149, 238, 102, 21],
+    10 => [251, 67, 46, 61, 118, 70, 64, 94, 32, 45],
+    13 => [74, 152, 176, 100, 86, 100, 106, 104, 130, 218, 206, 140, 78],
+];
+foreach ($generators as $degree => $exponents) {
+    check("порождающий многочлен степени {$degree} (прил. A)", QrCode::reedSolomon([1], $degree) === array_map([QrReader::class, 'alpha'], $exponents));
+}
+
 $okSyndromes = true;
-foreach ([7, 10, 16, 18, 22, 24, 26, 30] as $degree) {
+foreach ([7, 10, 15, 18, 20, 22, 24, 26, 30] as $degree) {
     $block = array_map(static fn() => mt_rand(0, 255), range(1, 40));
     $okSyndromes = $okSyndromes && QrReader::syndromesZero(array_merge($block, QrCode::reedSolomon($block, $degree)), $degree);
 }
-check('коррекция всех длин уровня M проходит синдромы читателя', $okSyndromes);
+check('коррекция всех длин уровня L проходит синдромы читателя', $okSyndromes);
 
 echo PHP_EOL, '--- Поток данных байтового режима ---', PHP_EOL;
 
@@ -117,18 +133,18 @@ function byte_mode_expected(string $text, int $version, int $capacity): array
     return $words;
 }
 
-foreach ([[1, 'hello'], [1, str_repeat('x', 14)], [9, random_bytes_seeded(100)], [10, random_bytes_seeded(200)], [15, random_bytes_seeded(412)], [12, '']] as [$v, $text]) {
+foreach ([[1, 'hello'], [1, str_repeat('x', 14)], [9, random_bytes_seeded(100)], [10, random_bytes_seeded(200)], [15, random_bytes_seeded(520)], [12, '']] as [$v, $text]) {
     $capacity = QrCode::dataCapacity($v);
     check("версия {$v}, " . strlen($text) . ' байт', QrCode::dataCodewords($text, $v) === byte_mode_expected($text, $v, $capacity));
 }
 
 echo PHP_EOL, '--- Ёмкость и блоки по таблицам стандарта ---', PHP_EOL;
 
-// Таблица 7: байтов в байтовом режиме на уровне M.
-$capacityM = [1 => 14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412];
+// Таблица 7: байтов в байтовом режиме на уровне L.
+$capacityL = [1 => 17, 32, 53, 78, 106, 134, 154, 192, 230, 271, 321, 367, 425, 458, 520];
 $capOk = true;
 $capDetail = '';
-foreach ($capacityM as $v => $bytes) {
+foreach ($capacityL as $v => $bytes) {
     $next = $v < 15 ? $v + 1 : null;
     if (QrCode::versionFor($bytes) !== $v || QrCode::versionFor($bytes + 1) !== $next) {
         $capOk = false;
@@ -138,7 +154,7 @@ foreach ($capacityM as $v => $bytes) {
 check('версия по длине: граница каждой версии', $capOk, $capDetail);
 
 $blocksOk = true;
-foreach (QrReader::BLOCKS_M as $v => [$ec, $lengths]) {
+foreach (QrReader::BLOCKS_L as $v => [$ec, $lengths]) {
     $blocksOk = $blocksOk
         && QrCode::dataCapacity($v) === array_sum($lengths)
         && QrCode::totalCodewords($v) === array_sum($lengths) + $ec * count($lengths);
@@ -162,10 +178,11 @@ check('модулей под данные ровно на все слова пл
 echo PHP_EOL, '--- Формат и версия ---', PHP_EOL;
 
 $formatOk = true;
-foreach (QrReader::FORMAT_M as $mask => $expected) {
+foreach (QrReader::FORMAT_L as $mask => $expected) {
     $formatOk = $formatOk && QrCode::formatBits($mask) === $expected;
 }
-check('информация формата M, маски 0–7 (табл. C.1)', $formatOk);
+check('информация формата L, маски 0–7 (табл. C.1)', $formatOk);
+check('биты уровня в формате — 01 (L)', ((QrCode::formatBits(0) ^ 0x5412) >> 13) === 0b01);
 
 $versionOk = true;
 foreach (QrReader::VERSION_INFO as $v => $expected) {
@@ -198,8 +215,8 @@ function finder_ok(array $m, int $top, int $left): bool
 
 $samples = [];
 for ($v = 1; $v <= 15; $v++) {
-    $min = $v === 1 ? 0 : $capacityM[$v - 1] + 1;
-    $max = $capacityM[$v];
+    $min = $v === 1 ? 0 : $capacityL[$v - 1] + 1;
+    $max = $capacityL[$v];
     $samples[$v] = [random_bytes_seeded($min), random_bytes_seeded($max)];
     for ($k = 0; $k < 4; $k++) {
         $samples[$v][] = random_bytes_seeded(mt_rand($min, $max));
@@ -276,10 +293,22 @@ for ($v = 1; $v <= 15; $v++) {
     check("версия {$v}: " . count($samples[$v]) . ' строк читаются обратно', $errors === [], implode('; ', $errors));
 }
 
-$uri = 'otpauth://totp/Comstil:user%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Comstil&algorithm=SHA1&digits=6&period=30';
+echo PHP_EOL, '--- Ссылка Totp::uri() ---', PHP_EOL;
+
+$secret = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+$uri = Totp::uri($secret, 'user@example.com', 'ComStil');
+check('вид ссылки без параметров по умолчанию', $uri === 'otpauth://totp/ComStil:user%40example.com?secret=' . $secret . '&issuer=ComStil', $uri);
+check('нет algorithm, digits, period', !preg_match('~algorithm=|digits=|period=~', $uri));
+check('длина ссылки ' . strlen($uri) . ' байт', strlen($uri) === 96);
+
+// Настоящая длина: почта ~28 знаков, секрет 32 знака — 108 байт.
+$realUri = Totp::uri($secret, 'ivan.petrov.example@gmail.com', 'ComStil');
+$real = QrCode::encode($realUri);
+check('ссылка обычной длины (' . strlen($realUri) . ' байт) — версия ' . $real['version'], $real['version'] <= 6);
+
 $read = QrReader::read(QrCode::matrix($uri));
 check('ссылка otpauth:// читается обратно', $read['text'] === $uri, (string)$read['text']);
-check('ссылка otpauth:// — версия ' . $read['version'], $read['version'] >= 5 && $read['version'] <= 8);
+check('ссылка otpauth:// — версия ' . $read['version'], $read['version'] <= 5);
 
 $utf = 'Сайт «Комстиль» — 二要素認証 ✓';
 check('UTF-8 байты читаются обратно', QrReader::read(QrCode::matrix($utf))['text'] === $utf);
@@ -306,10 +335,11 @@ foreach ([1, 4, 7, 10, 15] as $v) {
 echo PHP_EOL, '--- SVG ---', PHP_EOL;
 
 $matrix = QrCode::matrix($uri);
-$svg = QrCode::svg($uri, 240);
+$svg = QrCode::svg($uri, 6);
 $view = count($matrix) + 8;
+$px = $view * 6;
 
-check('корень svg с размером и viewBox', str_starts_with($svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $view . ' ' . $view . '" width="240" height="240"'));
+check('корень svg с размером и viewBox', str_starts_with($svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $view . ' ' . $view . '" width="' . $px . '" height="' . $px . '"'));
 check('crispEdges, белый фон, чёрные модули', str_contains($svg, 'shape-rendering="crispEdges"') && str_contains($svg, 'fill="#fff"') && str_contains($svg, 'fill="#000"'));
 check('без внешних ресурсов', !preg_match('~href|<image|url\(|<script|https?://(?!www\.w3\.org/2000/svg")~i', $svg));
 check('svgParts: путь только из безопасных знаков', preg_match('~^[Mhvz0-9 \-]+$~', QrCode::svgParts($uri)['path']) === 1);
@@ -325,17 +355,21 @@ foreach ($rects as [, $x, $y, $w, $w2]) {
     }
 }
 check('контур svg совпадает с матрицей (тихая зона 4)', $pathOk && $back === $matrix);
-check('размер по параметру', str_contains(QrCode::svg('x', 120), 'width="120" height="120"'));
+$one = QrCode::svgParts('x');
+check('по умолчанию 5 px на модуль: 21 + 8 = 29 → 145 px', $one['view'] === 29 && $one['size'] === 145);
+check('размер — целое число пикселей на модуль', QrCode::svgParts('x', 7)['size'] === 29 * 7 && QrCode::svgParts($uri, 4)['size'] % QrCode::svgParts($uri, 4)['view'] === 0);
+check('меньше 3 px на модуль не бывает', QrCode::svgParts('x', 1)['size'] === 29 * 3 && QrCode::svgParts('x', 0)['size'] === 29 * 3);
+check('svg(): размер по пикселям на модуль', str_contains(QrCode::svg('x', 4), 'width="116" height="116"'));
 
 echo PHP_EOL, '--- Предел длины ---', PHP_EOL;
 
 try {
-    QrCode::encode(str_repeat('a', 413));
-    check('413 байт — отказ', false, 'исключения не было');
+    QrCode::encode(str_repeat('a', 521));
+    check('521 байт — отказ', false, 'исключения не было');
 } catch (\InvalidArgumentException $e) {
-    check('413 байт — отказ', true);
+    check('521 байт — отказ', true);
 }
-check('412 байт — версия 15', QrCode::encode(str_repeat('a', 412))['version'] === 15);
+check('520 байт — версия 15', QrCode::encode(str_repeat('a', 520))['version'] === 15);
 
 echo PHP_EOL, $fail === 0 ? 'Все проверки прошли' : "Провалов: {$fail}", PHP_EOL;
 exit($fail === 0 ? 0 : 1);

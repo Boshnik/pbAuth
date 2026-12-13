@@ -345,6 +345,7 @@ $setup = [
 $qrPage = $fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup + ['otpauth_qr' => ['view' => 37, 'size' => 200, 'path' => 'M4 4h7v1h-7z' . $payload]]);
 check('form.twoFactor.tpl рисует svg из otpauth_qr', str_contains($qrPage, '<svg') && str_contains($qrPage, 'viewBox="0 0 37 37"') && str_contains($qrPage, 'width="200"'));
 check('путь QR экранирован', !str_contains($qrPage, $breakout) && str_contains($qrPage, 'M4 4h7v1h-7z&quot; autofocus'));
+check('QR сжимается на узком экране', str_contains($qrPage, 'style="max-width:100%;height:auto"'));
 check('ссылка и ключ остаются рядом с QR', str_contains($qrPage, 'otpauth://totp/Site:a?secret=ABC') && str_contains($qrPage, 'ABCD EFGH'));
 check('нет otpauth_qr - нет svg', !str_contains($fetched = $fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup), '<svg') && str_contains($fetched, 'ABCD EFGH'));
 

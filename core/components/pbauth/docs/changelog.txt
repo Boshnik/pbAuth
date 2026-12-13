@@ -23,8 +23,9 @@
    (`redirects.impersonate_stop`); manager log `pbauth_impersonate_stop`,
    event `Dispatcher::IMPERSONATE_STOPPED`
  - QR code of the `otpauth://` link on the two-factor setup page, drawn inline as
-   SVG by a built-in encoder (`Support\QrCode`, byte mode, level M, versions
-   1-15); setting `two_factor_qr`, variable `otpauth_qr` in `form.twoFactor.tpl`
+   SVG by a built-in encoder (`Support\QrCode`, byte mode, level L, versions
+   1-15, whole pixels per module); settings `two_factor_qr`,
+   `two_factor_qr_module` (5), variable `otpauth_qr` in `form.twoFactor.tpl`
  - mandatory two-factor for user groups (`two_factor_required_groups`, empty by
    default): until it is on, every site request leads to `/profile/two-factor`
    (JSON requests get 403), and it cannot be turned off; impersonation is exempt
@@ -91,6 +92,8 @@
    address is notified, the pending change can be cancelled
 
 ### Changed
+ - `Totp::uri()` omits `algorithm`, `digits` and `period` when they equal the
+   authenticator apps' defaults (SHA1, 6, 30)
  - e-mail templates `email.verifyEmail`, `email.resetPassword`,
    `email.confirmEmailChange`, `email.emailChangeRequested` take their texts
    from `lang/*/auth.php` instead of `{switch $modx->config.cultureKey}`

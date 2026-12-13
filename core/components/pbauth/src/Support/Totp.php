@@ -16,6 +16,12 @@ class Totp
 
     public const PERIOD = 30;
     public const DIGITS = 6;
+    public const ALGORITHM = 'SHA1';
+
+    /** Что приложения-аутентификаторы подставляют, если в ссылке параметра нет. */
+    public const APP_ALGORITHM = 'SHA1';
+    public const APP_DIGITS = 6;
+    public const APP_PERIOD = 30;
 
     /**
      * Секрет в base32. 20 байт — длина ключа HMAC-SHA1, её же рекомендует RFC 4226.
@@ -40,7 +46,7 @@ class Totp
             return '';
         }
 
-        $hash = hash_hmac('sha1', pack('J', $counter), $key, true);
+        $hash = hash_hmac(strtolower(static::ALGORITHM), pack('J', $counter), $key, true);
 
         // Динамическая усечка: младший полубайт последнего байта указывает, с
         // какого места брать четыре байта результата (RFC 4226, §5.3).
@@ -90,18 +96,27 @@ class Totp
     /**
      * Ссылка для приложения-аутентификатора. На телефоне открывает его напрямую,
      * на компьютере из неё рисуют QR-код.
+     *
+     * Алгоритм, число цифр и период пишутся, только если отличаются от того,
+     * что приложения и так берут по умолчанию: каждый лишний байт делает
+     * QR-код плотнее и хуже читаемым с экрана.
      */
     public static function uri(string $secret, string $account, string $issuer): string
     {
         $label = rawurlencode($issuer) . ':' . rawurlencode($account);
 
-        return 'otpauth://totp/' . $label . '?' . http_build_query([
-            'secret' => $secret,
-            'issuer' => $issuer,
-            'algorithm' => 'SHA1',
-            'digits' => static::DIGITS,
-            'period' => static::PERIOD,
-        ]);
+        $query = ['secret' => $secret, 'issuer' => $issuer];
+        if (static::ALGORITHM !== static::APP_ALGORITHM) {
+            $query['algorithm'] = static::ALGORITHM;
+        }
+        if (static::DIGITS !== static::APP_DIGITS) {
+            $query['digits'] = static::DIGITS;
+        }
+        if (static::PERIOD !== static::APP_PERIOD) {
+            $query['period'] = static::PERIOD;
+        }
+
+        return 'otpauth://totp/' . $label . '?' . http_build_query($query);
     }
 
     /**
