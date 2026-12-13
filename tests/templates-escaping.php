@@ -360,6 +360,28 @@ check('обязательному - перевыпуск кодов остаёт
 check('не подключён - предупреждение на странице', str_contains($fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup + ['two_factor_required' => true]), 'role="alert"'));
 check('не обязателен - предупреждения нет', !str_contains($fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup), 'role="alert"'));
 
+echo PHP_EOL, '--- Доверенные устройства ---', PHP_EOL;
+
+$challenge = ['errors' => [], 'success_message' => '', 'error_message' => ''];
+check('шаг кода: флажок при trust_device_days', str_contains($fenom->fetch('auth/chunks/form.twoFactorChallenge.tpl', $challenge + ['trust_device_days' => 30]), 'name="trust_device"'));
+check('шаг кода: без trust_device_days флажка нет', !str_contains($fenom->fetch('auth/chunks/form.twoFactorChallenge.tpl', $challenge), 'name="trust_device"')
+    && !str_contains($fenom->fetch('auth/chunks/form.twoFactorChallenge.tpl', $challenge + ['trust_device_days' => 0]), 'name="trust_device"'));
+
+$trusted = $fenom->fetch('auth/chunks/form.security.tpl', [
+    'log_enabled' => false,
+    'logout_everywhere' => false,
+    'trust_enabled' => true,
+    'trusted_count' => 1,
+    'trusted_devices' => [['device' => $payload, 'ip' => $payload, 'added' => $payload, 'used' => $payload, 'current' => true]],
+    'success_message' => '',
+    'error_message' => '',
+]);
+check('список устройств не выпускает нагрузку', !str_contains($trusted, $breakout));
+check('устройство, добавлено, последний вход - экранированы', substr_count($trusted, '&quot; autofocus') === 3);
+check('кнопка «забыть все» - POST с csrf', str_contains($trusted, 'method="post"') && str_contains($trusted, 'name="_token"'));
+check('отметка текущего устройства', str_contains($trusted, 'badge'));
+check('trust_enabled нет - блока нет', !str_contains($fenom->fetch('auth/chunks/form.security.tpl', ['trusted_devices' => [['device' => 'x', 'added' => '', 'used' => '', 'current' => false]], 'trusted_count' => 1, 'success_message' => '', 'error_message' => '']), '<table'));
+
 array_map('unlink', glob($cache . '*'));
 array_map('unlink', glob($probe . '*'));
 @rmdir($cache);

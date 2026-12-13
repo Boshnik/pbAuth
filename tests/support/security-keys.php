@@ -28,7 +28,7 @@ function security_keys(string $root): array
             $keys[] = "security_method_{$value}";
         }
     }
-    foreach ([LoginLog::LOGIN, LoginLog::LOGIN_FAILED, LoginLog::TWO_FACTOR_FAILED, LoginLog::IMPERSONATE, LoginLog::PASSWORD_CHANGED, LoginLog::LOGOUT_EVERYWHERE] as $event) {
+    foreach ([LoginLog::LOGIN, LoginLog::LOGIN_FAILED, LoginLog::TWO_FACTOR_FAILED, LoginLog::IMPERSONATE, LoginLog::PASSWORD_CHANGED, LoginLog::LOGOUT_EVERYWHERE, LoginLog::TRUSTED_DEVICE_ADDED, LoginLog::TRUSTED_DEVICES_FORGOTTEN] as $event) {
         $keys[] = "security_event_{$event}";
     }
     $keys[] = 'security_method_social';

@@ -96,6 +96,10 @@ class TwoFactor
         return $codes;
     }
 
+    /** Чем подтверждён вход: кодом приложения или резервным. */
+    public const BY_APP = 'app';
+    public const BY_BACKUP = 'backup';
+
     /**
      * Принимает код из приложения либо резервный код.
      *
@@ -105,10 +109,19 @@ class TwoFactor
      */
     public static function verify($user, string $code, int $window = 1): bool
     {
+        return static::verifyMethod($user, $code, $window) !== null;
+    }
+
+    /**
+     * То же, что verify(), но говорит, чем подтвердили: BY_APP, BY_BACKUP
+     * или null. Резервный код, например, доверия устройству не даёт.
+     */
+    public static function verifyMethod($user, string $code, int $window = 1): ?string
+    {
         $id = static::userId($user);
         $state = $id ? UserState::totp($id) : [];
         if (empty($state['secret'])) {
-            return false;
+            return null;
         }
 
         // Интервал занимается условным UPDATE: два параллельных запроса с одним
@@ -116,13 +129,13 @@ class TwoFactor
         $counter = Totp::verify($state['secret'], $code, $window);
         if ($counter !== null) {
             if (!static::counterFresh($counter, $state)) {
-                return false;
+                return null;
             }
 
-            return UserState::advanceCounter($id, $counter);
+            return UserState::advanceCounter($id, $counter) ? static::BY_APP : null;
         }
 
-        return static::consumeBackupCode($id, $code, $state);
+        return static::consumeBackupCode($id, $code, $state) ? static::BY_BACKUP : null;
     }
 
     public static function backupCodesLeft($user): int

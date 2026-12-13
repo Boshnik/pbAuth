@@ -102,7 +102,7 @@ preg_match('~public function verify\(.*?\n    }\n~s', $twoFactor, $verifyM);
 $attempt = $attemptM[0] ?? '';
 $verifyBody = $verifyM[0] ?? '';
 check('2FA: счётчик по пользователю через RateLimiter', str_contains($attempt, 'RateLimiter::tooManyAttempts($key, $maxAttempts)') && str_contains($attempt, 'static::attemptsKey($user)'));
-check('2FA: попытка засчитывается до сверки кода', str_contains($attempt, 'RateLimiter::hit(') && strpos($verifyBody, 'codeAttemptAllowed($user)') !== false && strpos($verifyBody, 'codeAttemptAllowed($user)') < strpos($verifyBody, 'TwoFactor::verify('));
+check('2FA: попытка засчитывается до сверки кода', str_contains($attempt, 'RateLimiter::hit(') && strpos($verifyBody, 'codeAttemptAllowed($user)') !== false && strpos($verifyBody, 'codeAttemptAllowed($user)') < strpos($verifyBody, 'TwoFactor::verify'));
 check('2FA: верный код сбрасывает счётчик', str_contains($verifyBody, 'RateLimiter::clear(static::attemptsKey($user));'));
 check('2FA: счётчика в сессии больше нет', !str_contains($twoFactor, "['attempts']"));
 check('вход с 2FA: блокировка до пароля', strpos($login, '$this->checkIsBlocked($user)') < strpos($login, '->passwordMatches('));

@@ -5,11 +5,12 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\SecurityNotice;
+use Boshnik\PbAuth\Support\TrustedDevices;
 use Boshnik\PbAuth\Support\UserAgent;
 
 /**
- * Страница «Безопасность» в профиле: последние входы в аккаунт и кнопка
- * «Выйти на всех устройствах».
+ * Страница «Безопасность» в профиле: последние входы в аккаунт, кнопка
+ * «Выйти на всех устройствах» и доверенные устройства.
  *
  * Человек видит, когда, откуда и каким способом входили в его аккаунт, и
  * замечает чужое. Всё, что печатается, кроме меток, пришло от клиента
@@ -25,13 +26,37 @@ class SecurityController extends AuthController
 
         $userId = (int)$this->modx->user->get('id');
         $logEnabled = LoginLog::enabled();
+        $trustEnabled = TrustedDevices::enabled();
+        $devices = $trustEnabled ? $this->devices(TrustedDevices::listFor($userId)) : [];
 
         return $this->page('profile', 'security', [
             'title' => lang('auth.security_title'),
             'log_enabled' => $logEnabled,
             'entries' => $logEnabled ? $this->entries(LoginLog::recent($userId, static::ENTRIES)) : [],
             'logout_everywhere' => LogoutEverywhere::enabled(),
+            'trust_enabled' => $trustEnabled,
+            'trusted_devices' => $devices,
+            'trusted_count' => count($devices),
         ]);
+    }
+
+    /**
+     * Забывает все доверенные устройства: при следующем входе на каждом
+     * спросят код.
+     */
+    public function forgetDevices()
+    {
+        if (!TrustedDevices::enabled()) {
+            abort(404);
+        }
+
+        $user = $this->modx->user;
+        $this->dropTrustedDevices((int)$user->get('id'));
+
+        $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::TRUSTED_DEVICES_FORGOTTEN);
+        SecurityNotice::send($user, SecurityNotice::TRUSTED_DEVICES_FORGOTTEN);
+
+        return response()->success(lang('auth.security_trusted_forgotten'), route('pageSecurity'));
     }
 
     /**
@@ -45,6 +70,7 @@ class SecurityController extends AuthController
 
         $user = $this->modx->user;
         LogoutEverywhere::revoke((int)$user->get('id'));
+        $this->dropTrustedDevices((int)$user->get('id'));
 
         $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::LOGOUT_EVERYWHERE);
         SecurityNotice::send($user, SecurityNotice::LOGOUT_EVERYWHERE);
@@ -57,6 +83,25 @@ class SecurityController extends AuthController
         if (!$this->securityPageAvailable()) {
             abort(404);
         }
+    }
+
+    /**
+     * Доверенное устройство в том виде, в каком его печатает шаблон. `current`
+     * — это устройство: хеш его cookie совпал со строкой.
+     */
+    protected function devices(array $rows): array
+    {
+        $current = TrustedDevices::currentHash();
+
+        return array_map(static function (array $row) use ($current): array {
+            return [
+                'device' => UserAgent::describe((string)($row['user_agent'] ?? '')) ?: lang('auth.security_device_unknown'),
+                'ip' => (string)($row['ip'] ?? ''),
+                'added' => date('d.m.Y H:i', (int)($row['created_at'] ?? 0)),
+                'used' => date('d.m.Y H:i', (int)($row['last_used_at'] ?? 0)),
+                'current' => $current !== '' && hash_equals((string)($row['token_hash'] ?? ''), $current),
+            ];
+        }, $rows);
     }
 
     protected function entries(array $rows): array

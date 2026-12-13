@@ -11,10 +11,12 @@ use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
+use Boshnik\PbAuth\Support\RequiredTwoFactor;
 use Boshnik\PbAuth\Support\SafeRedirect;
 use Boshnik\PbAuth\Support\SingleSession;
 use Boshnik\PbAuth\Support\SocialState;
 use Boshnik\PbAuth\Support\Token;
+use Boshnik\PbAuth\Support\TrustedDevices;
 use Boshnik\PbAuth\Support\TwoFactor;
 use Boshnik\PbAuth\Support\VerifyToken;
 use Boshnik\PbAuth\Support\WebLogin;
@@ -31,6 +33,13 @@ class AuthController extends Controller
      * пользователем; любой другой вход и то и другое снимает.
      */
     protected bool $keepSessionExempt = false;
+
+    /**
+     * Строка доверенного устройства, которым requiresTwoFactor() пропустил
+     * шаг кода. Вход состоялся — recordLogin() отмечает устройство и пишет
+     * способ «доверенное устройство».
+     */
+    protected ?array $trustedDevice = null;
 
     public function __construct(\modX $modx)
     {
@@ -131,16 +140,19 @@ class AuthController extends Controller
      */
     protected function securityPageAvailable(): bool
     {
-        return LoginLog::enabled() || LogoutEverywhere::enabled();
+        return LoginLog::enabled() || LogoutEverywhere::enabled() || TrustedDevices::enabled();
     }
 
     /**
-     * Смена и сброс пароля закрывают остальные сессии пользователя
-     * (`logout_others_on_password_change`). Пароль уже сменён, поэтому сбой
-     * здесь — строка в лог, а не ошибка в ответ.
+     * Смена и сброс пароля забывают доверенные устройства пользователя и
+     * закрывают остальные его сессии (`logout_others_on_password_change`).
+     * Пароль уже сменён, поэтому сбой здесь — строка в лог, а не ошибка в
+     * ответ.
      */
     protected function closeOtherSessions(int $userId): void
     {
+        $this->dropTrustedDevices($userId);
+
         if (!LogoutEverywhere::onPasswordChange()) {
             return;
         }
@@ -153,10 +165,34 @@ class AuthController extends Controller
     }
 
     /**
+     * Забывает доверенные устройства пользователя и гасит cookie в этом
+     * браузере: выключение и включение второго фактора, смена пароля,
+     * «выйти на всех устройствах», кнопка на странице «Безопасность».
+     */
+    protected function dropTrustedDevices(int $userId): int
+    {
+        $count = TrustedDevices::forgetAll($userId);
+        TrustedDevices::clearCookie();
+
+        return $count;
+    }
+
+    /**
      * Строка в журнал входов (Support\LoginLog). Сбой записи вход не ломает.
+     *
+     * Удачный вход после того, как шаг кода пропустило доверенное устройство,
+     * пишется способом «доверенное устройство», и устройству обновляется
+     * время использования — здесь, а не в requiresTwoFactor(): там вход ещё
+     * может не состояться (неверный пароль).
      */
     protected function recordLogin($user, string $method, string $event = LoginLog::LOGIN): void
     {
+        if ($event === LoginLog::LOGIN && $this->trustedDevice !== null) {
+            TrustedDevices::touch((int)($this->trustedDevice['id'] ?? 0));
+            $this->trustedDevice = null;
+            $method = LoginLog::METHOD_TRUSTED_DEVICE;
+        }
+
         LoginLog::record((int)($user ? $user->get('id') : 0), $event, $method);
     }
 
@@ -386,9 +422,26 @@ class AuthController extends Controller
         return (string)$this->modx->lexicon($key);
     }
 
+    /**
+     * Нужен ли шаг кода. Не нужен и тогда, когда браузер — доверенное
+     * устройство этого пользователя (Support\TrustedDevices): строка
+     * запоминается, вход отметит её в recordLogin().
+     */
     protected function requiresTwoFactor($user): bool
     {
-        return Config::get('two_factor_enabled', true) && TwoFactor::isEnabled($user);
+        $this->trustedDevice = null;
+
+        if (!Config::get('two_factor_enabled', true) || !TwoFactor::isEnabled($user)) {
+            return false;
+        }
+
+        if (!TrustedDevices::enabled()) {
+            return true;
+        }
+
+        $this->trustedDevice = TrustedDevices::recognize((int)$user->get('id'), RequiredTwoFactor::requiredFor($user));
+
+        return $this->trustedDevice === null;
     }
 
     /**

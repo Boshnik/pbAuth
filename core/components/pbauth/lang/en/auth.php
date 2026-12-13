@@ -261,4 +261,24 @@ return [
     // обязательный второй фактор для групп
     'two_factor_required' => 'Two-step confirmation is required for your account. Turn it on to keep using the site.',
     'two_factor_required_cannot_disable' => 'Two-step confirmation is required for your account and cannot be turned off.',
+
+    // доверенные устройства
+    'two_factor_trust_device' => 'Don\'t ask for a code on this device for :days days',
+    'two_factor_trust_hint' => 'Only on your own device. A backup code does not make a device trusted.',
+    'security_trusted_title' => 'Trusted devices',
+    'security_trusted_hint' => 'Signing in on these devices does not ask for a confirmation code. Forget them if you lost a device or signed in on someone else\'s.',
+    'security_trusted_count' => 'Trusted devices: :count',
+    'security_trusted_empty' => 'There are no trusted devices.',
+    'security_trusted_col_added' => 'Added',
+    'security_trusted_col_used' => 'Last sign-in',
+    'security_trusted_current' => 'this device',
+    'security_trusted_forget_submit' => 'Forget all trusted devices',
+    'security_trusted_forgotten' => 'Trusted devices were forgotten. Each of them will ask for a code at the next sign-in.',
+    'security_event_trusted_device_added' => 'Device added to trusted',
+    'security_event_trusted_devices_forgotten' => 'Trusted devices forgotten',
+    'security_method_trusted_device' => 'trusted device, no code',
+    'security_subject_trusted_device_added' => 'A device was added to trusted',
+    'security_text_trusted_device_added' => 'While signing in to your account, "don\'t ask for a code on this device" was ticked. Signing in from that device will not ask for a confirmation code.',
+    'security_subject_trusted_devices_forgotten' => 'Trusted devices were forgotten',
+    'security_text_trusted_devices_forgotten' => 'All trusted devices of your account were forgotten: each of them will ask for a confirmation code at the next sign-in.',
 ];

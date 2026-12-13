@@ -29,6 +29,16 @@
    default): until it is on, every site request leads to `/profile/two-factor`
    (JSON requests get 403), and it cannot be turned off; impersonation is exempt
    (`Support\RequiredTwoFactor`, variable `two_factor_required`)
+ - "Don't ask for a code on this device for N days" on the code step: table
+   `pba_trusted_devices` (migration), cookie with a random token (hash in the
+   table), skipped code step on password, social and reset sign-in, sign-in
+   method `trusted_device`; a backup code does not trust a device; devices are
+   forgotten on two-factor off/on, password change/reset, "sign out on all
+   devices", user removal and by the new button on the "Security" page
+   (`forgetTrustedDevices`); settings `two_factor_trust_days` (30),
+   `two_factor_trust_limit` (10), `two_factor_trust_for_required`,
+   `two_factor_trust_cookie`; e-mails `trusted_device_added`,
+   `trusted_devices_forgotten` (`Support\TrustedDevices`)
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

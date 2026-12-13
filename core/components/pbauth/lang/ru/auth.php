@@ -261,4 +261,24 @@ return [
     // обязательный второй фактор для групп
     'two_factor_required' => 'Для вашей учётной записи обязательно подтверждение входа. Подключите его, чтобы продолжить работу с сайтом.',
     'two_factor_required_cannot_disable' => 'Для вашей учётной записи подтверждение входа обязательно — выключить его нельзя.',
+
+    // доверенные устройства
+    'two_factor_trust_device' => 'Не спрашивать код на этом устройстве :days дн.',
+    'two_factor_trust_hint' => 'Только на своём устройстве. Резервный код доверия устройству не даёт.',
+    'security_trusted_title' => 'Доверенные устройства',
+    'security_trusted_hint' => 'При входе на этих устройствах код подтверждения не спрашивается. Забудьте их, если потеряли устройство или входили с чужого.',
+    'security_trusted_count' => 'Доверенных устройств: :count',
+    'security_trusted_empty' => 'Доверенных устройств нет.',
+    'security_trusted_col_added' => 'Добавлено',
+    'security_trusted_col_used' => 'Последний вход',
+    'security_trusted_current' => 'это устройство',
+    'security_trusted_forget_submit' => 'Забыть все доверенные устройства',
+    'security_trusted_forgotten' => 'Доверенные устройства забыты. При следующем входе на каждом из них спросят код.',
+    'security_event_trusted_device_added' => 'Устройство добавлено в доверенные',
+    'security_event_trusted_devices_forgotten' => 'Доверенные устройства забыты',
+    'security_method_trusted_device' => 'доверенное устройство, без кода',
+    'security_subject_trusted_device_added' => 'Устройство добавлено в доверенные',
+    'security_text_trusted_device_added' => 'При входе в ваш аккаунт отмечено «не спрашивать код на этом устройстве». Вход с этого устройства будет без кода подтверждения.',
+    'security_subject_trusted_devices_forgotten' => 'Доверенные устройства забыты',
+    'security_text_trusted_devices_forgotten' => 'В вашем аккаунте забыты все доверенные устройства: при следующем входе на каждом из них спросят код подтверждения.',
 ];

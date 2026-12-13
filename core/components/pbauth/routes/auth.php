@@ -39,6 +39,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/profile/security', Controllers::action('security', 'show'))->name('pageSecurity');
     Route::post('/profile/security/logout-all', Controllers::action('security', 'logoutEverywhere'))->name('logoutEverywhere');
+    Route::post('/profile/security/trusted-devices/forget', Controllers::action('security', 'forgetDevices'))->name('forgetTrustedDevices');
 
     Route::get('/logout', Controllers::action('login', 'logout'))->name('logout');
 });

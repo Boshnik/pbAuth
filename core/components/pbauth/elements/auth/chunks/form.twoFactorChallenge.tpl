@@ -20,6 +20,16 @@
         <span class="invalid-feedback" data-error="code">{$errors.code|escape}</span>
     </div>
 
+    {* Флажок есть, только если доверие устройству включено и разрешено этому
+       пользователю. С резервным кодом сервер его не учтёт. *}
+    {if $trust_device_days}
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="trust_device" value="1" id="trust_device">
+            <label class="form-check-label" for="trust_device">{lang('auth.two_factor_trust_device', ['days' => $trust_device_days])|escape}</label>
+            <div class="form-text small">{lang 'auth.two_factor_trust_hint'}</div>
+        </div>
+    {/if}
+
     <button type="submit" class="btn btn-dark w-100">
         <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>
         <span role="status">{lang 'auth.form_two_factor_submit'}</span>

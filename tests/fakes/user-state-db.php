@@ -4,12 +4,13 @@
  * таблицы в памяти и счёт запросов. Подключается тестом вместо Illuminate —
  * пакета в зависимостях тестов нет, и классы берут `DB::table()` отсюда.
  *
- * Понимает ровно то, что они пишут: `where` с `=` и `<`, `whereNotNull`,
+ * Понимает ровно то, что они пишут: `where` с `=`, `<` и `>`, `whereNotNull`,
  * `orderBy`, `limit`, `first`, `get`, `update`, `insert`, `insertOrIgnore`,
  * `delete`. `update` возвращает число изменённых строк, как MySQL: строка,
  * где значения уже такие, не считается. `insert` нумерует строки сам, как
  * автоинкремент; `insertOrIgnore` — по `user_id`, как первичный ключ
- * `pba_user_state`.
+ * `pba_user_state`. Таблица из `FakeDb::$missing` бросает исключение, как
+ * база без таблицы: файлы залиты, миграция ещё нет.
  */
 
 namespace Illuminate\Database\Capsule {
@@ -31,9 +32,13 @@ namespace {
         /** @var array<string, int> */
         public static array $queries = ['select' => 0, 'update' => 0, 'insert' => 0, 'delete' => 0];
 
+        /** @var string[] таблицы, которых «нет в базе» */
+        public static array $missing = [];
+
         public static function reset(): void
         {
             static::$tables = [];
+            static::$missing = [];
             static::resetCounts();
         }
 
@@ -52,6 +57,10 @@ namespace {
 
         public function __construct(string $table)
         {
+            if (in_array($table, FakeDb::$missing, true)) {
+                throw new \RuntimeException("Table '{$table}' doesn't exist");
+            }
+
             $this->table = $table;
             FakeDb::$tables[$table] = FakeDb::$tables[$table] ?? [];
         }
@@ -188,8 +197,15 @@ namespace {
             return array_filter(FakeDb::$tables[$this->table], function (array $row) {
                 foreach ($this->wheres as [$column, $operator, $value]) {
                     $current = $row[$column] ?? null;
-                    $ok = $operator === 'not null' ? $current !== null
-                        : ($operator === '<' ? $current < $value : (string)$current === (string)$value && $current !== null);
+                    if ($operator === 'not null') {
+                        $ok = $current !== null;
+                    } elseif ($operator === '<') {
+                        $ok = $current < $value;
+                    } elseif ($operator === '>') {
+                        $ok = $current > $value;
+                    } else {
+                        $ok = (string)$current === (string)$value && $current !== null;
+                    }
                     if (!$ok) {
                         return false;
                     }

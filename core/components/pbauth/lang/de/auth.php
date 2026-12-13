@@ -261,4 +261,24 @@ return [
     // обязательный второй фактор для групп
     'two_factor_required' => 'Für Ihr Konto ist die Bestätigung der Anmeldung Pflicht. Aktivieren Sie sie, um die Website weiter zu nutzen.',
     'two_factor_required_cannot_disable' => 'Für Ihr Konto ist die Bestätigung der Anmeldung Pflicht und kann nicht ausgeschaltet werden.',
+
+    // доверенные устройства
+    'two_factor_trust_device' => 'Auf diesem Gerät :days Tage lang keinen Code abfragen',
+    'two_factor_trust_hint' => 'Nur auf dem eigenen Gerät. Ein Backup-Code macht ein Gerät nicht vertrauenswürdig.',
+    'security_trusted_title' => 'Vertrauenswürdige Geräte',
+    'security_trusted_hint' => 'Bei der Anmeldung auf diesen Geräten wird kein Bestätigungscode abgefragt. Vergessen Sie sie, wenn ein Gerät verloren ging oder Sie sich auf einem fremden angemeldet haben.',
+    'security_trusted_count' => 'Vertrauenswürdige Geräte: :count',
+    'security_trusted_empty' => 'Keine vertrauenswürdigen Geräte.',
+    'security_trusted_col_added' => 'Hinzugefügt',
+    'security_trusted_col_used' => 'Letzte Anmeldung',
+    'security_trusted_current' => 'dieses Gerät',
+    'security_trusted_forget_submit' => 'Alle vertrauenswürdigen Geräte vergessen',
+    'security_trusted_forgotten' => 'Die vertrauenswürdigen Geräte wurden vergessen. Bei der nächsten Anmeldung fragt jedes von ihnen wieder nach einem Code.',
+    'security_event_trusted_device_added' => 'Gerät als vertrauenswürdig hinzugefügt',
+    'security_event_trusted_devices_forgotten' => 'Vertrauenswürdige Geräte vergessen',
+    'security_method_trusted_device' => 'vertrauenswürdiges Gerät, ohne Code',
+    'security_subject_trusted_device_added' => 'Ein Gerät wurde als vertrauenswürdig hinzugefügt',
+    'security_text_trusted_device_added' => 'Bei der Anmeldung in Ihrem Konto wurde „auf diesem Gerät keinen Code abfragen“ angekreuzt. Die Anmeldung von diesem Gerät erfolgt ohne Bestätigungscode.',
+    'security_subject_trusted_devices_forgotten' => 'Vertrauenswürdige Geräte wurden vergessen',
+    'security_text_trusted_devices_forgotten' => 'Alle vertrauenswürdigen Geräte Ihres Kontos wurden vergessen: Bei der nächsten Anmeldung fragt jedes von ihnen nach einem Bestätigungscode.',
 ];

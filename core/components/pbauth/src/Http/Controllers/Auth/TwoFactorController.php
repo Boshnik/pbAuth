@@ -14,6 +14,7 @@ use Boshnik\PbAuth\Support\RequiredTwoFactor;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\Totp;
 use Boshnik\PbAuth\Support\TwoFactor;
+use Boshnik\PbAuth\Support\TrustedDevices;
 use Boshnik\PbAuth\Support\TwoFactorConfirm;
 
 /**
@@ -35,12 +36,15 @@ class TwoFactorController extends AuthController
 
     public function show()
     {
-        if (!$this->pending()) {
+        $pending = $this->pending();
+        if (!$pending) {
             return redirect(route('pageLogin'));
         }
 
         return $this->page('auth', 'two_factor_challenge', [
             'title' => lang('auth.two_factor_title'),
+            // Флажок «не спрашивать код на этом устройстве N дней»; 0 — нет.
+            'trust_device_days' => $this->trustDays((int)$pending['id']),
         ]);
     }
 
@@ -72,7 +76,8 @@ class TwoFactorController extends AuthController
             return response()->error(lang('auth.two_factor_too_many'), [], 429);
         }
 
-        if (!TwoFactor::verify($user, $request->code, (int)Config::get('two_factor_window', 1))) {
+        $method = TwoFactor::verifyMethod($user, (string)$request->code, (int)Config::get('two_factor_window', 1));
+        if ($method === null) {
             $this->recordLogin($user, LoginLog::METHOD_TWO_FACTOR, LoginLog::TWO_FACTOR_FAILED);
 
             return response()->error('', [
@@ -91,10 +96,55 @@ class TwoFactorController extends AuthController
         $this->authenticate($user, $attributes);
         $this->fireWebLogin($user, $attributes);
         $this->recordLogin($user, LoginLog::METHOD_TWO_FACTOR);
+        $this->trustDevice($user, $request, $method);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'two_factor' => true]);
 
         return response()->success('', $pending['redirect'] ?: $this->redirectTo('login'));
+    }
+
+    /**
+     * Флажок отмечен и код из приложения — устройство запоминается: строка в
+     * базе, cookie в браузере, запись в журнал и письмо владельцу. Резервный
+     * код доверия не даёт (Support\TrustedDevices::mayTrust()).
+     */
+    protected function trustDevice($user, Request $request, string $method): void
+    {
+        $requested = filter_var($request->input('trust_device'), FILTER_VALIDATE_BOOLEAN);
+        if (!$requested) {
+            return;
+        }
+
+        $enabled = TrustedDevices::enabled();
+        $allowed = $enabled && TrustedDevices::allowedFor(RequiredTwoFactor::requiredFor($user));
+        if (!TrustedDevices::mayTrust($enabled, $allowed, true, $method === TwoFactor::BY_BACKUP)) {
+            return;
+        }
+
+        if (!TrustedDevices::trust((int)$user->get('id'))) {
+            return;
+        }
+
+        $this->recordLogin($user, LoginLog::METHOD_TWO_FACTOR, LoginLog::TRUSTED_DEVICE_ADDED);
+        SecurityNotice::send($user, SecurityNotice::TRUSTED_DEVICE_ADDED);
+    }
+
+    /**
+     * Сколько дней доверять устройству — для флажка на шаге кода; 0 — флажка
+     * нет: возможность выключена или не разрешена этому пользователю.
+     */
+    protected function trustDays(int $userId): int
+    {
+        if (!TrustedDevices::enabled()) {
+            return 0;
+        }
+
+        $user = $this->modx->getObject($this->userClassKey, $userId);
+        if (!$user || !TrustedDevices::allowedFor(RequiredTwoFactor::requiredFor($user))) {
+            return 0;
+        }
+
+        return TrustedDevices::days();
     }
 
     protected static function attemptsKey($user): string
@@ -197,6 +247,9 @@ class TwoFactorController extends AuthController
         // после включения не откроет вход.
         $codes = TwoFactor::enable($user, $setup['secret'], (int)Config::get('two_factor_backup_codes', 8), $counter);
         $this->forget(static::SETUP);
+        // Новый секрет — новое начало: устройства, которым доверяли при
+        // прежнем, больше не в счёт.
+        $this->dropTrustedDevices((int)$user->get('id'));
         $_SESSION[static::CODES] = $codes;
 
         Dispatcher::fire(Dispatcher::TWO_FACTOR_ENABLED, ['user' => $user]);
@@ -223,6 +276,7 @@ class TwoFactorController extends AuthController
         }
 
         TwoFactor::disable($user);
+        $this->dropTrustedDevices((int)$user->get('id'));
 
         Dispatcher::fire(Dispatcher::TWO_FACTOR_DISABLED, ['user' => $user]);
         SecurityNotice::send($user, SecurityNotice::TWO_FACTOR_DISABLED);

@@ -261,4 +261,24 @@ return [
     // обязательный второй фактор для групп
     'two_factor_required' => 'Для вашого облікового запису обов’язкове підтвердження входу. Підключіть його, щоб продовжити роботу із сайтом.',
     'two_factor_required_cannot_disable' => 'Для вашого облікового запису підтвердження входу обов’язкове — вимкнути його не можна.',
+
+    // доверенные устройства
+    'two_factor_trust_device' => 'Не питати код на цьому пристрої :days дн.',
+    'two_factor_trust_hint' => 'Лише на власному пристрої. Резервний код довіри пристрою не дає.',
+    'security_trusted_title' => 'Довірені пристрої',
+    'security_trusted_hint' => 'Під час входу на цих пристроях код підтвердження не запитується. Забудьте їх, якщо загубили пристрій або входили з чужого.',
+    'security_trusted_count' => 'Довірених пристроїв: :count',
+    'security_trusted_empty' => 'Довірених пристроїв немає.',
+    'security_trusted_col_added' => 'Додано',
+    'security_trusted_col_used' => 'Останній вхід',
+    'security_trusted_current' => 'цей пристрій',
+    'security_trusted_forget_submit' => 'Забути всі довірені пристрої',
+    'security_trusted_forgotten' => 'Довірені пристрої забуто. Під час наступного входу на кожному з них запитають код.',
+    'security_event_trusted_device_added' => 'Пристрій додано до довірених',
+    'security_event_trusted_devices_forgotten' => 'Довірені пристрої забуто',
+    'security_method_trusted_device' => 'довірений пристрій, без коду',
+    'security_subject_trusted_device_added' => 'Пристрій додано до довірених',
+    'security_text_trusted_device_added' => 'Під час входу у ваш акаунт позначено «не питати код на цьому пристрої». Вхід із цього пристрою буде без коду підтвердження.',
+    'security_subject_trusted_devices_forgotten' => 'Довірені пристрої забуто',
+    'security_text_trusted_devices_forgotten' => 'У вашому акаунті забуто всі довірені пристрої: під час наступного входу на кожному з них запитають код підтвердження.',
 ];
