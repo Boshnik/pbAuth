@@ -16,6 +16,8 @@
  - impersonation state in the session (`Support\Impersonation`): the site
    session under the user is closed once the manager signs out of the
    manager, another user signs in or `impersonate_ttl` (7200) runs out
+ - impersonation banner on the site: chunk `impersonate.banner.tpl` (data
+   `Impersonation::status()`), included by the bundled wrapper templates
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

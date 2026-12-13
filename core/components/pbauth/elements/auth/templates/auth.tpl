@@ -19,6 +19,8 @@
 </head>
 <body>
 
+{include 'file:auth/chunks/impersonate.banner'}
+
 <section class="section-auth">
     <div class="container">
         {block 'content'}

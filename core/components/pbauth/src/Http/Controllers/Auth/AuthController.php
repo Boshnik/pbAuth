@@ -85,6 +85,10 @@ class AuthController extends Controller
 
         $data['social_providers'] = $this->socialProviders();
 
+        // Плашку режима менеджера под пользователем подключает обёртка
+        // (`auth/chunks/impersonate.banner`), данные ей приносит страница.
+        $data['impersonation'] = Impersonation::status($this->modx);
+
         // Обычно хватает двух обёрток на все страницы, но отдельной странице
         // можно назначить свою: `views.two_factor` перебивает `views.profile`.
         $template = Config::get("views.$action") ?: Config::get("views.$view");

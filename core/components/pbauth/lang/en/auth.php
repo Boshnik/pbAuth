@@ -75,6 +75,8 @@ return [
     'impersonate_denied' => 'Not enough permissions',
     'impersonate_not_found' => 'User not found',
     'impersonate_blocked' => 'User is blocked',
+    'impersonate_banner' => 'You are signed in as :username (id :id)',
+    'impersonate_stop' => 'Back to the manager',
 
     // resend verification
     'resend_verification_title' => 'Resend confirmation link',

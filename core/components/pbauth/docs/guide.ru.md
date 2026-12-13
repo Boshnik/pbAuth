@@ -697,6 +697,57 @@ pbAuth добавляет на пользователя две кнопки. О�
 'impersonate_ttl' => 3600, // час; 0 — без срока
 ```
 
+**Плашка на сайте.** Пока режим действует, страница должна показывать, что
+вы не у себя: «Вы вошли как {логин} (id {id})» и кнопка «Вернуться в админку».
+Плашка — чанк `auth/chunks/impersonate.banner.tpl`: стили встроены, закреплена
+у нижнего края экрана и шапку не перекрывает. Режим не действует — чанк ничего
+не выводит. Данные он берёт из переменной `$impersonation` —
+это `Support\Impersonation::status()`:
+
+| Ключ | Что |
+|---|---|
+| `active` | действует ли режим; дальше всё пусто, если нет |
+| `id`, `username` | под кем вошли |
+| `manager_id` | кто вошёл |
+| `started`, `expires` | начало и конец режима (unix-время; `expires` 0 — без срока) |
+| `action` | адрес формы «Вернуться в админку» (`impersonateStop`) |
+
+Страницы pbAuth (вход, профиль и т.д.) передают `$impersonation` сами, и
+поставочные обёртки `auth/templates/*.tpl` плашку уже подключают. В ответ
+сайта pbAuth ничего не вшивает: в макет сайта чанк подключается явно. Шаблону
+нужна функция, которая вернёт данные, — заведите её в
+`core/App/bootstrap/functions.php`:
+
+```php
+if (!function_exists('impersonation')) {
+    function impersonation(): array
+    {
+        if (!class_exists(\Boshnik\PbAuth\Support\Impersonation::class)) {
+            return ['active' => false];
+        }
+
+        return \Boshnik\PbAuth\Support\Impersonation::status();
+    }
+}
+```
+
+разрешите её шаблонам в `core/App/Helpers/fenom/php_functions.php` (строка
+`'impersonation',`) и подключите чанк в общий макет — сразу после `<body>`:
+
+```
+{include 'file:auth/chunks/impersonate.banner' impersonation=impersonation()}
+```
+
+Проверка `class_exists` — чтобы макет пережил сайт без pbAuth или со старой
+его версией. Свой вид плашки — свой чанк с теми же данными; кнопка обязана
+остаться формой POST на `{route 'impersonateStop'}` с полем
+`<input type="hidden" name="_token" value="{csrf_token}">`. Логин печатайте
+только через `|escape`: его выбирал пользователь, а смотрит менеджер, у
+которого в той же сессии открыта панель.
+
+В кэш страницы плашка не попадает: режим — это вошедший на сайте пользователь
+плюс открытая панель, а такие ответы PageBlocks не кэширует.
+
 **Выключить возможность:**
 
 ```php

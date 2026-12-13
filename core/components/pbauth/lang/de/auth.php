@@ -75,6 +75,8 @@ return [
     'impersonate_denied' => 'Nicht genügend Rechte',
     'impersonate_not_found' => 'Benutzer nicht gefunden',
     'impersonate_blocked' => 'Benutzer ist gesperrt',
+    'impersonate_banner' => 'Sie sind angemeldet als :username (ID :id)',
+    'impersonate_stop' => 'Zurück zum Manager',
 
     // resend verification
     'resend_verification_title' => 'Bestätigungslink erneut senden',

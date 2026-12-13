@@ -75,6 +75,8 @@ return [
     'impersonate_denied' => 'Недостаточно прав',
     'impersonate_not_found' => 'Пользователь не найден',
     'impersonate_blocked' => 'Пользователь заблокирован',
+    'impersonate_banner' => 'Вы вошли как :username (id :id)',
+    'impersonate_stop' => 'Вернуться в админку',
 
     // resend verification
     'resend_verification_title' => 'Повторная отправка ссылки',

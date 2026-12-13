@@ -303,6 +303,32 @@ check(
     'не все пять полей записи доехали до страницы'
 );
 
+echo PHP_EOL, '--- Плашка режима под пользователем экранирует логин ---', PHP_EOL;
+
+// Логин пользователя - в браузере менеджера, у которого в той же сессии токен
+// mgr. Заглушка `lang` здесь подставляет параметры, как настоящая: иначе
+// нагрузке не из чего было бы попасть в текст плашки.
+$fenom->addModifier('lang', static fn($key = '', array $params = []) => (string) $key . ' ' . implode(' ', array_map('strval', $params)));
+
+$banner = $fenom->fetch('auth/chunks/impersonate.banner.tpl', [
+    'impersonation' => [
+        'active' => true,
+        'id' => 42,
+        'username' => $payload,
+        'action' => '/impersonate/stop" onclick="alert(1)',
+    ],
+]);
+
+check('impersonate.banner.tpl не выпускает логин из разметки', !str_contains($banner, $breakout), 'логин печатается сырым');
+check('логин в плашке экранирован, а не выброшен', str_contains($banner, '&quot; autofocus') && str_contains($banner, ' 42'), substr($banner, 0, 300));
+check('адрес формы экранирован', !str_contains($banner, '" onclick=') && str_contains($banner, 'method="post"'));
+check('в плашке форма с csrf-полем', str_contains($banner, 'name="_token"'));
+check(
+    'режим не действует - плашки нет',
+    trim($fenom->fetch('auth/chunks/impersonate.banner.tpl', ['impersonation' => ['active' => false]])) === ''
+        && trim($fenom->fetch('auth/chunks/impersonate.banner.tpl', [])) === ''
+);
+
 array_map('unlink', glob($cache . '*'));
 array_map('unlink', glob($probe . '*'));
 @rmdir($cache);
