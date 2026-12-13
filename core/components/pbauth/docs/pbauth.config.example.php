@@ -66,6 +66,19 @@ return [
     // 'login_ip_limit'               => 20,  // попыток входа с IP
     // 'login_ip_window'              => 300, // секунд
 
+    // Письма владельцу о событиях безопасности; по умолчанию все включены.
+    // false вместо словаря выключает все разом.
+    'notifications' => [
+        // 'password_changed'    => true, // пароль сменён в профиле
+        // 'password_reset'      => true, // пароль сброшен по ссылке
+        // 'two_factor_enabled'  => true,
+        // 'two_factor_disabled' => true,
+        // 'backup_codes'        => true, // перевыпущены резервные коды
+        // 'social_linked'       => true,
+        // 'social_unlinked'     => true,
+        // 'email_changed'       => true, // уходит на прежний адрес
+    ],
+
     // Подмена контроллера: класс сайта наследует поставочный и переопределяет
     // нужные методы. Роуты компонента начинают вести в него сами.
     'controllers' => [

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added
+ - security e-mails to the account owner: password changed or reset,
+   two-factor turned on or off, backup codes reissued, social account linked or
+   unlinked, account e-mail changed (to the old address); setting
+   `notifications`, template `email.securityNotice.tpl`
+
 ### Security
  - Telegram sign-in and linking require a session-bound `state`
  - a password reset link works once, expires on submit as well, and is not
@@ -139,6 +145,11 @@
  - routes `pageConfirmPassword` and `confirmPassword` are gone: remove links to
    them from site templates; an untouched `core/App/` copy of
    `form.confirmPassword.tpl` is removed on upgrade, an edited one stays
+ - new keys `security_subject_*`, `security_text_*`, `security_when`,
+   `security_ip`, `security_not_you` and template `email.securityNotice.tpl`:
+   a site with its own `core/App/lang/*/auth.php` or e-mail layout adds them by
+   hand; a site that already sends its own security e-mails turns the matching
+   `notifications` off
 
 ## [1.1.1-pl] - 2026-10-14
 

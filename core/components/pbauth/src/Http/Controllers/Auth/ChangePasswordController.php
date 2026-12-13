@@ -6,6 +6,7 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\SecurityNotice;
 
 class ChangePasswordController extends AuthController
 {
@@ -32,6 +33,7 @@ class ChangePasswordController extends AuthController
         SocialAccounts::markPasswordless($this->modx->user, false);
 
         Dispatcher::fire(Dispatcher::AFTER_CHANGE_PASSWORD, ['user' => $this->modx->user]);
+        SecurityNotice::send($this->modx->user, SecurityNotice::PASSWORD_CHANGED);
 
         return response()->success(lang('auth.change_password_success'));
     }

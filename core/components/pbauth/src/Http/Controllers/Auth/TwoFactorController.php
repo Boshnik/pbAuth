@@ -8,6 +8,7 @@ use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\Totp;
 use Boshnik\PbAuth\Support\TwoFactor;
 use Boshnik\PbAuth\Support\TwoFactorConfirm;
@@ -188,6 +189,7 @@ class TwoFactorController extends AuthController
         $_SESSION[static::CODES] = $codes;
 
         Dispatcher::fire(Dispatcher::TWO_FACTOR_ENABLED, ['user' => $user]);
+        SecurityNotice::send($user, SecurityNotice::TWO_FACTOR_ENABLED);
 
         return response()
             ->append(['backup_codes' => $codes])
@@ -206,6 +208,7 @@ class TwoFactorController extends AuthController
         TwoFactor::disable($user);
 
         Dispatcher::fire(Dispatcher::TWO_FACTOR_DISABLED, ['user' => $user]);
+        SecurityNotice::send($user, SecurityNotice::TWO_FACTOR_DISABLED);
 
         return response()->success(
             lang('auth.two_factor_disabled_success'),
@@ -228,6 +231,8 @@ class TwoFactorController extends AuthController
 
         $codes = TwoFactor::regenerateBackupCodes($user, (int)Config::get('two_factor_backup_codes', 8));
         $_SESSION[static::CODES] = $codes;
+
+        SecurityNotice::send($user, SecurityNotice::BACKUP_CODES);
 
         return response()
             ->append(['backup_codes' => $codes])

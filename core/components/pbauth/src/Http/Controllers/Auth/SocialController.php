@@ -11,6 +11,7 @@ use Boshnik\PbAuth\Social\SocialUser;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Avatar;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\SocialState;
 use Boshnik\PbAuth\Support\TwoFactor;
 
@@ -137,6 +138,7 @@ class SocialController extends AuthController
         if ($current) {
             SocialAccounts::link((int)$current->id, $provider, $socialUser);
             Dispatcher::fire(Dispatcher::SOCIAL_LINKED, ['user' => $current, 'provider' => $provider]);
+            $this->notifySocial($current, SecurityNotice::SOCIAL_LINKED, $provider);
 
             return $this->done('auth.social_linked', $redirect);
         }
@@ -154,6 +156,9 @@ class SocialController extends AuthController
                 SocialAccounts::link((int)$user->id, $provider, $socialUser);
                 $this->confirmEmail($user, $socialUser, $provider);
                 Dispatcher::fire(Dispatcher::SOCIAL_LINKED, ['user' => $user, 'provider' => $provider]);
+                // Самый важный из случаев: сеть привязалась к аккаунту, в который
+                // никто не входил, — по совпадению почты.
+                $this->notifySocial($user, SecurityNotice::SOCIAL_LINKED, $provider);
 
                 return $this->signIn($user, $redirect);
             }
@@ -263,6 +268,7 @@ class SocialController extends AuthController
         $account->delete();
 
         Dispatcher::fire(Dispatcher::SOCIAL_UNLINKED, ['user' => $user, 'provider' => $provider]);
+        $this->notifySocial($user, SecurityNotice::SOCIAL_UNLINKED, $provider);
 
         return response()->success(lang('auth.social_unlinked'), route('pageProfile'));
     }
@@ -436,6 +442,15 @@ class SocialController extends AuthController
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'social' => true]);
 
         return redirect($redirect ?: $this->redirectTo('login'));
+    }
+
+    /**
+     * Письмо о привязке или отвязке. Привязка при регистрации через сеть
+     * письма не даёт: аккаунт заводит сам владелец, сообщать ему не о чем.
+     */
+    protected function notifySocial($user, string $event, string $provider): void
+    {
+        SecurityNotice::send($user, $event, ['provider' => lang("auth.social_$provider")]);
     }
 
     /**

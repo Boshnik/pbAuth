@@ -7,6 +7,7 @@ use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\ResetToken;
+use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\SingleSession;
 use Boshnik\PbAuth\Support\Token;
 
@@ -45,6 +46,7 @@ class ResetPasswordController extends AuthController
         SocialAccounts::markPasswordless($user, false);
 
         Dispatcher::fire(Dispatcher::AFTER_RESET_PASSWORD, ['user' => $user]);
+        SecurityNotice::send($user, SecurityNotice::PASSWORD_RESET);
 
         // Ссылка из письма доказывает доступ к почте, а не к телефону: второй
         // фактор сброс пароля не отменяет.

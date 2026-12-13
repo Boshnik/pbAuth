@@ -2,7 +2,7 @@
 /**
  * Письма компонента: тексты из `lang/<локаль>/auth.php`.
  *
- * Четыре шаблона писем раньше выбирали язык `{switch $modx->config.cultureKey}`
+ * Шаблоны писем раньше выбирали язык `{switch $modx->config.cultureKey}`
  * и держали тексты в себе. Теперь они зовут `lang()`, а локаль у `Lang`
  * PageBlocks - тот же `cultureKey`. Проверяется, что каждое письмо на каждом
  * из четырёх языков собирается без голых ключей `auth.*`, подставляет имя и
@@ -99,10 +99,16 @@ $emails = [
     'email.resetPassword' => [['username' => $name, 'link' => $link], false],
     'email.confirmEmailChange' => [['username' => $name, 'email' => $email, 'confirmUrl' => $link], true],
     'email.emailChangeRequested' => [['username' => $name, 'email' => $email, 'profileUrl' => $link], true],
+    // Текст события собирает SecurityNotice::data() - здесь он подставляется
+    // на каждой локали заново, с почтой внутри: она должна уехать в письмо
+    // экранированной один раз.
+    'email.securityNotice' => [['username' => $name, 'time' => '01.01.2027 10:00 UTC', 'ip' => '203.0.113.7', 'forgotUrl' => $link], true],
 ];
 
 foreach (['en', 'ru', 'uk', 'de'] as $locale) {
     echo PHP_EOL, "--- {$locale} ---", PHP_EOL;
+
+    $emails['email.securityNotice'][0]['text'] = lang_stub('auth.security_text_email_changed', ['email' => $email]);
 
     foreach ($emails as $template => [$data, $withEmail]) {
         try {
@@ -120,6 +126,11 @@ foreach (['en', 'ru', 'uk', 'de'] as $locale) {
         if ($withEmail) {
             check("{$template}: новая почта", substr_count($html, $emailOnce) === 1);
         }
+        if ($template === 'email.securityNotice') {
+            check("{$template}: время и IP", str_contains($html, '01.01.2027 10:00 UTC') && str_contains($html, '203.0.113.7'));
+            $noIp = $fenom->fetch("auth/chunks/{$template}", ['ip' => ''] + $emails[$template][0]);
+            check("{$template}: без IP строки нет", !str_contains($noIp, '<br>'));
+        }
     }
 }
 
@@ -130,7 +141,7 @@ foreach (['en', 'ru', 'uk', 'de'] as $language) {
     $strings = include $root . "lang/{$language}/auth.php";
     $sets[$language] = array_keys(array_filter(
         $strings,
-        static fn ($key) => preg_match('~^email_(greeting|verify_|reset_|change_confirm_|change_notice_(text|action))~', $key),
+        static fn ($key) => preg_match('~^(email_(greeting|verify_|reset_|change_confirm_|change_notice_(text|action))|security_(subject|text|when|ip|not_you))~', $key),
         ARRAY_FILTER_USE_KEY
     ));
 }

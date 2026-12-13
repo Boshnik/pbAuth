@@ -158,6 +158,21 @@ return [
     // Менеджерская сессия и вход менеджера под пользователем не в счёт.
     'single_session' => false,
 
+    // Письма владельцу аккаунта о событиях безопасности: что произошло, когда
+    // и с какого IP, плюс ссылка на восстановление пароля. Сайт выключает
+    // письма поштучно (`'social_linked' => false`) или все разом
+    // (`'notifications' => false`). Смена почты сообщается на прежний адрес.
+    'notifications' => [
+        'password_changed' => true,
+        'password_reset' => true,
+        'two_factor_enabled' => true,
+        'two_factor_disabled' => true,
+        'backup_codes' => true,
+        'social_linked' => true,
+        'social_unlinked' => true,
+        'email_changed' => true,
+    ],
+
     // Разрешить ли `?redirect=` в форме входа. Значение всегда приводится к
     // пути внутри сайта, чтобы форма не превратилась в открытый редирект.
     'login_redirect_param' => 'redirect',

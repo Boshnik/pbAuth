@@ -195,4 +195,26 @@ return [
     'email_change_confirm_ignore' => 'Der Link ist einen Tag gültig und muss in dem Browser geöffnet werden, in dem Sie angemeldet sind. Wenn Sie die Adresse nicht geändert haben, ignorieren Sie diese E-Mail einfach.',
     'email_change_notice_text' => 'In Ihrem Profil wurde die Änderung der E-Mail-Adresse auf :email angefordert. An die neue Adresse wurde ein Bestätigungslink gesendet; bis er geöffnet wird, bleibt diese Adresse die Adresse Ihres Kontos.',
     'email_change_notice_action' => 'Wenn Sie das nicht waren, melden Sie sich an, brechen Sie die Änderung im Profil ab und ändern Sie Ihr Passwort:',
+
+    // письма о событиях безопасности
+    'security_subject_password_changed' => 'Passwort Ihres Kontos geändert',
+    'security_text_password_changed' => 'Das Passwort Ihres Kontos wurde im Profil geändert.',
+    'security_subject_password_reset' => 'Passwort Ihres Kontos zurückgesetzt',
+    'security_text_password_reset' => 'Das Passwort Ihres Kontos wurde über den Link zur Wiederherstellung neu gesetzt.',
+    'security_subject_two_factor_enabled' => 'Anmeldebestätigung aktiviert',
+    'security_text_two_factor_enabled' => 'Für Ihr Konto wurde die Anmeldebestätigung mit einem Code aus der App aktiviert.',
+    'security_subject_two_factor_disabled' => 'Anmeldebestätigung deaktiviert',
+    'security_text_two_factor_disabled' => 'Für Ihr Konto wurde die Anmeldebestätigung mit einem Code aus der App deaktiviert. Zur Anmeldung genügt jetzt das Passwort.',
+    'security_subject_backup_codes' => 'Neue Backup-Codes erstellt',
+    'security_text_backup_codes' => 'Für Ihr Konto wurden neue Backup-Codes zur Anmeldebestätigung erstellt. Die bisherigen gelten nicht mehr.',
+    'security_subject_social_linked' => 'Soziales Netzwerk verknüpft',
+    'security_text_social_linked' => 'Die Anmeldung über :provider wurde mit Ihrem Konto verknüpft. Sie kann jetzt zur Anmeldung genutzt werden.',
+    'security_subject_social_unlinked' => 'Soziales Netzwerk getrennt',
+    'security_text_social_unlinked' => 'Die Anmeldung über :provider wurde von Ihrem Konto getrennt.',
+    'security_subject_email_changed' => 'E-Mail Ihres Kontos geändert',
+    'security_text_email_changed' => 'Die E-Mail-Adresse Ihres Kontos wurde in :email geändert. Nachrichten der Website gehen jetzt an die neue Adresse.',
+    'security_when' => 'Wann: :time',
+    'security_ip' => 'IP-Adresse: :ip',
+    'security_not_you' => 'Wenn Sie das nicht waren, ändern Sie Ihr Passwort über diesen Link:',
+
 ];

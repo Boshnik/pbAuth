@@ -195,4 +195,26 @@ return [
     'email_change_confirm_ignore' => 'Посилання діє добу і відкривається в браузері, де ви увійшли в акаунт. Якщо адресу змінювали не ви, просто проігноруйте цей лист.',
     'email_change_notice_text' => 'У вашому профілі запитано зміну пошти на :email. На нову адресу надіслано лист із посиланням; доки за ним не перейдуть, поштою акаунта залишається ця адреса.',
     'email_change_notice_action' => 'Якщо це були не ви, увійдіть в акаунт, скасуйте зміну в профілі та змініть пароль:',
+
+    // письма о событиях безопасности
+    'security_subject_password_changed' => 'Пароль акаунта змінено',
+    'security_text_password_changed' => 'Пароль вашого акаунта змінено в профілі.',
+    'security_subject_password_reset' => 'Пароль акаунта скинуто',
+    'security_text_password_reset' => 'Пароль вашого акаунта задано заново за посиланням з листа для відновлення.',
+    'security_subject_two_factor_enabled' => 'Увімкнено підтвердження входу',
+    'security_text_two_factor_enabled' => 'Для вашого акаунта увімкнено підтвердження входу кодом із застосунку.',
+    'security_subject_two_factor_disabled' => 'Вимкнено підтвердження входу',
+    'security_text_two_factor_disabled' => 'Для вашого акаунта вимкнено підтвердження входу кодом із застосунку. Тепер увійти можна лише паролем.',
+    'security_subject_backup_codes' => 'Випущено нові резервні коди',
+    'security_text_backup_codes' => 'Для вашого акаунта випущено нові резервні коди підтвердження входу. Попередні більше не діють.',
+    'security_subject_social_linked' => 'До акаунта прив\'язано соцмережу',
+    'security_text_social_linked' => 'До вашого акаунта прив\'язано вхід через :provider. Тепер увійти можна і через цю службу.',
+    'security_subject_social_unlinked' => 'Від акаунта відв\'язано соцмережу',
+    'security_text_social_unlinked' => 'Від вашого акаунта відв\'язано вхід через :provider.',
+    'security_subject_email_changed' => 'Пошту акаунта змінено',
+    'security_text_email_changed' => 'Пошту вашого акаунта змінено на :email. Листи з сайту тепер надходять на нову адресу.',
+    'security_when' => 'Коли: :time',
+    'security_ip' => 'IP-адреса: :ip',
+    'security_not_you' => 'Якщо це були не ви, змініть пароль за посиланням:',
+
 ];

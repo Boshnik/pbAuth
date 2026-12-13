@@ -9,6 +9,7 @@ use Boshnik\PbAuth\Models\PbaSocialAccount;
 use Boshnik\PbAuth\Support\Avatar;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\EmailChange;
+use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\Token;
 use Boshnik\PbAuth\Support\UserState;
 
@@ -305,6 +306,10 @@ class ProfileController extends AuthController
             'old_email' => $oldEmail,
             'email' => $email,
         ]);
+
+        // На прежний адрес: если почту сменил не владелец, новый ящик уже
+        // чужой, и узнать об этом он может только из старого.
+        SecurityNotice::send($user, SecurityNotice::EMAIL_CHANGED, ['email' => $email], $oldEmail);
 
         EmailChange::flash('success', $this->withEmail('auth.email_change_done', $email));
 

@@ -195,4 +195,26 @@ return [
     'email_change_confirm_ignore' => 'The link is valid for one day and must be opened in the browser where you are signed in. If you did not change the address, simply ignore this email.',
     'email_change_notice_text' => 'A change of your account email to :email was requested. A confirmation link was sent to the new address; until it is opened, this address remains your account email.',
     'email_change_notice_action' => 'If this was not you, sign in, cancel the change in your profile and change your password:',
+
+    // письма о событиях безопасности
+    'security_subject_password_changed' => 'Your account password was changed',
+    'security_text_password_changed' => 'The password of your account was changed in the profile.',
+    'security_subject_password_reset' => 'Your account password was reset',
+    'security_text_password_reset' => 'The password of your account was set anew using the password recovery link.',
+    'security_subject_two_factor_enabled' => 'Two-step verification turned on',
+    'security_text_two_factor_enabled' => 'Sign-in confirmation with an authenticator app code was turned on for your account.',
+    'security_subject_two_factor_disabled' => 'Two-step verification turned off',
+    'security_text_two_factor_disabled' => 'Sign-in confirmation with an authenticator app code was turned off for your account. A password alone is now enough to sign in.',
+    'security_subject_backup_codes' => 'New backup codes issued',
+    'security_text_backup_codes' => 'New backup sign-in codes were issued for your account. The previous ones no longer work.',
+    'security_subject_social_linked' => 'A social account was linked',
+    'security_text_social_linked' => 'Sign-in with :provider was linked to your account. It can now be used to sign in.',
+    'security_subject_social_unlinked' => 'A social account was unlinked',
+    'security_text_social_unlinked' => 'Sign-in with :provider was unlinked from your account.',
+    'security_subject_email_changed' => 'Your account email was changed',
+    'security_text_email_changed' => 'The email of your account was changed to :email. Messages from the site now go to the new address.',
+    'security_when' => 'When: :time',
+    'security_ip' => 'IP address: :ip',
+    'security_not_you' => 'If this was not you, change your password using this link:',
+
 ];

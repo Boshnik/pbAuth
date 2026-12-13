@@ -195,4 +195,26 @@ return [
     'email_change_confirm_ignore' => 'Ссылка действует сутки и открывается в браузере, где вы вошли в аккаунт. Если адрес меняли не вы, просто проигнорируйте это письмо.',
     'email_change_notice_text' => 'В вашем профиле запрошена смена почты на :email. На новый адрес ушло письмо со ссылкой; до перехода по ней почтой аккаунта остаётся этот адрес.',
     'email_change_notice_action' => 'Если это были не вы, войдите в аккаунт, отмените смену в профиле и смените пароль:',
+
+    // письма о событиях безопасности
+    'security_subject_password_changed' => 'Пароль аккаунта изменён',
+    'security_text_password_changed' => 'Пароль вашего аккаунта изменён в профиле.',
+    'security_subject_password_reset' => 'Пароль аккаунта сброшен',
+    'security_text_password_reset' => 'Пароль вашего аккаунта задан заново по ссылке из письма для восстановления.',
+    'security_subject_two_factor_enabled' => 'Включено подтверждение входа',
+    'security_text_two_factor_enabled' => 'Для вашего аккаунта включено подтверждение входа кодом из приложения.',
+    'security_subject_two_factor_disabled' => 'Выключено подтверждение входа',
+    'security_text_two_factor_disabled' => 'Для вашего аккаунта выключено подтверждение входа кодом из приложения. Теперь войти можно одним паролем.',
+    'security_subject_backup_codes' => 'Выпущены новые резервные коды',
+    'security_text_backup_codes' => 'Для вашего аккаунта выпущены новые резервные коды подтверждения входа. Прежние больше не действуют.',
+    'security_subject_social_linked' => 'К аккаунту привязана соцсеть',
+    'security_text_social_linked' => 'К вашему аккаунту привязан вход через :provider. Теперь войти можно и через эту службу.',
+    'security_subject_social_unlinked' => 'От аккаунта отвязана соцсеть',
+    'security_text_social_unlinked' => 'От вашего аккаунта отвязан вход через :provider.',
+    'security_subject_email_changed' => 'Почта аккаунта изменена',
+    'security_text_email_changed' => 'Почта вашего аккаунта заменена на :email. Письма с сайта теперь уходят на новый адрес.',
+    'security_when' => 'Когда: :time',
+    'security_ip' => 'IP-адрес: :ip',
+    'security_not_you' => 'Если это были не вы, смените пароль по ссылке:',
+
 ];
