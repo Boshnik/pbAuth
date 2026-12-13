@@ -8,6 +8,7 @@ use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\Totp;
 use Boshnik\PbAuth\Support\TwoFactor;
@@ -70,6 +71,8 @@ class TwoFactorController extends AuthController
         }
 
         if (!TwoFactor::verify($user, $request->code, (int)Config::get('two_factor_window', 1))) {
+            $this->recordLogin($user, LoginLog::METHOD_TWO_FACTOR, LoginLog::TWO_FACTOR_FAILED);
+
             return response()->error('', [
                 'code' => lang('auth.two_factor_invalid'),
             ]);
@@ -85,6 +88,7 @@ class TwoFactorController extends AuthController
         $this->forget(static::PENDING);
         $this->authenticate($user, $attributes);
         $this->fireWebLogin($user, $attributes);
+        $this->recordLogin($user, LoginLog::METHOD_TWO_FACTOR);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'two_factor' => true]);
 

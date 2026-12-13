@@ -217,4 +217,28 @@ return [
     'security_ip' => 'IP-Adresse: :ip',
     'security_not_you' => 'Wenn Sie das nicht waren, ändern Sie Ihr Passwort über diesen Link:',
 
+    // страница «Безопасность»: журнал входов
+    'security_title' => 'Sicherheit',
+    'security_log_title' => 'Letzte Anmeldungen',
+    'security_log_hint' => 'Wann, von wo und wie auf Ihr Konto zugegriffen wurde. Sehen Sie eine unbekannte Anmeldung, ändern Sie Ihr Passwort.',
+    'security_log_empty' => 'Noch keine Einträge.',
+    'security_col_date' => 'Datum',
+    'security_col_event' => 'Ereignis',
+    'security_col_method' => 'Methode',
+    'security_col_ip' => 'IP-Adresse',
+    'security_col_device' => 'Gerät',
+    'security_device_unknown' => 'unbekanntes Gerät',
+    'security_event_login' => 'Anmeldung',
+    'security_event_login_failed' => 'Falsches Passwort',
+    'security_event_two_factor_failed' => 'Falscher Bestätigungscode',
+    'security_event_impersonate' => 'Anmeldung durch Administrator',
+    'security_event_password_changed' => 'Passwortänderung',
+    'security_method_password' => 'Passwort',
+    'security_method_two_factor' => 'Passwort und Bestätigungscode',
+    'security_method_social' => 'über :provider',
+    'security_method_verify_email' => 'Link zur E-Mail-Bestätigung',
+    'security_method_reset_password' => 'Link zur Passwortwiederherstellung',
+    'security_method_profile' => 'im Profil',
+    'security_method_manager' => 'aus dem Verwaltungsbereich der Website',
+
 ];

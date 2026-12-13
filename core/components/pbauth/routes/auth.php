@@ -37,6 +37,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/two-factor/disable', Controllers::action('two_factor', 'disable'))->name('twoFactorDisable');
     Route::post('/profile/two-factor/backup-codes', Controllers::action('two_factor', 'backupCodes'))->name('twoFactorBackupCodes');
 
+    Route::get('/profile/security', Controllers::action('security', 'show'))->name('pageSecurity');
+
     Route::get('/logout', Controllers::action('login', 'logout'))->name('logout');
 });
 

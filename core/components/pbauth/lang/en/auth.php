@@ -217,4 +217,28 @@ return [
     'security_ip' => 'IP address: :ip',
     'security_not_you' => 'If this was not you, change your password using this link:',
 
+    // страница «Безопасность»: журнал входов
+    'security_title' => 'Security',
+    'security_log_title' => 'Recent sign-ins',
+    'security_log_hint' => 'When, from where and how your account was accessed. If you see a sign-in you do not recognise, change your password.',
+    'security_log_empty' => 'No records yet.',
+    'security_col_date' => 'Date',
+    'security_col_event' => 'Event',
+    'security_col_method' => 'Method',
+    'security_col_ip' => 'IP address',
+    'security_col_device' => 'Device',
+    'security_device_unknown' => 'unknown device',
+    'security_event_login' => 'Sign-in',
+    'security_event_login_failed' => 'Wrong password',
+    'security_event_two_factor_failed' => 'Wrong verification code',
+    'security_event_impersonate' => 'Administrator sign-in',
+    'security_event_password_changed' => 'Password change',
+    'security_method_password' => 'password',
+    'security_method_two_factor' => 'password and verification code',
+    'security_method_social' => 'with :provider',
+    'security_method_verify_email' => 'email confirmation link',
+    'security_method_reset_password' => 'password recovery link',
+    'security_method_profile' => 'in the profile',
+    'security_method_manager' => 'from the site control panel',
+
 ];

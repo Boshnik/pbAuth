@@ -28,6 +28,7 @@ return [
         'resend_verification' => 'form.resendVerification',
         'two_factor_challenge' => 'form.twoFactorChallenge',
         'two_factor' => 'form.twoFactor',
+        'security' => 'form.security',
         'social_email' => 'form.socialEmail',
         'profile' => 'form.profile',
     ],
@@ -173,6 +174,14 @@ return [
         'email_changed' => true,
     ],
 
+    // Журнал входов: удачные входы всеми путями, неверный пароль и неверный
+    // код второго фактора у существующего пользователя, вход менеджера под
+    // пользователем, смена пароля. Последние записи пользователь видит на
+    // странице «Безопасность» (`/profile/security`). Срок хранения в днях,
+    // 0 — хранить вечно; старые строки удаляет изредка сам вход, без крона.
+    'login_log_enabled' => true,
+    'login_log_days' => 90,
+
     // Разрешить ли `?redirect=` в форме входа. Значение всегда приводится к
     // пути внутри сайта, чтобы форма не превратилась в открытый редирект.
     'login_redirect_param' => 'redirect',
@@ -272,6 +281,7 @@ return [
         'two_factor' => \Boshnik\PbAuth\Http\Controllers\Auth\TwoFactorController::class,
         'social' => \Boshnik\PbAuth\Http\Controllers\Auth\SocialController::class,
         'impersonate' => \Boshnik\PbAuth\Http\Controllers\Auth\ImpersonateController::class,
+        'security' => \Boshnik\PbAuth\Http\Controllers\Auth\SecurityController::class,
     ],
 
     // Слушатели событий. Ключи — константы Dispatcher.

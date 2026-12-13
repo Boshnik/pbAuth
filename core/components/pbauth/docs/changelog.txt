@@ -7,6 +7,9 @@
    two-factor turned on or off, backup codes reissued, social account linked or
    unlinked, account e-mail changed (to the old address); setting
    `notifications`, template `email.securityNotice.tpl`
+ - sign-in log `pba_login_log` (`login_log_enabled`, `login_log_days`) and the
+   "Security" page `/profile/security` (`pageSecurity`, `SecurityController`,
+   `form.security.tpl`) with the last 20 entries
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`
@@ -150,6 +153,11 @@
    a site with its own `core/App/lang/*/auth.php` or e-mail layout adds them by
    hand; a site that already sends its own security e-mails turns the matching
    `notifications` off
+ - migration `create_pba_login_log_table`; new keys `security_title`,
+   `security_log_*`, `security_col_*`, `security_device_unknown`,
+   `security_event_*`, `security_method_*` and template `form.security.tpl`;
+   a site that sets `views.profile` to a template without `$form` sets
+   `views.security` as well
 
 ## [1.1.1-pl] - 2026-10-14
 

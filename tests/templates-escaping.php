@@ -271,6 +271,37 @@ check(
     'значение потерялось - проверка ничего не доказывает'
 );
 
+echo PHP_EOL, '--- Журнал входов печатает присланное экранированным ---', PHP_EOL;
+
+// Устройство в журнале - разбор User-Agent, который прислал клиент. Чужой
+// вход с такой строкой открывает страницу «Безопасность» у владельца.
+$security = $fenom->fetch('auth/chunks/form.security.tpl', [
+    'log_enabled' => true,
+    'entries' => [[
+        'date' => $payload,
+        'event' => $payload,
+        'method' => $payload,
+        'ip' => $payload,
+        'device' => $payload,
+        'failed' => true,
+    ]],
+    'success_message' => '',
+    'error_message' => '',
+    'errors' => [],
+]);
+
+check(
+    'form.security.tpl не выпускает нагрузку',
+    !str_contains($security, $breakout),
+    'запись журнала печатается сырой'
+);
+
+check(
+    'нагрузка в нём экранирована, а не выброшена',
+    substr_count($security, '&quot; autofocus') === 5,
+    'не все пять полей записи доехали до страницы'
+);
+
 array_map('unlink', glob($cache . '*'));
 array_map('unlink', glob($probe . '*'));
 @rmdir($cache);

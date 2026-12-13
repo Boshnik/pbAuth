@@ -1,12 +1,15 @@
 <?php
 /**
- * Подставной построитель запросов для `Support\UserState`: таблица в памяти и
- * счёт запросов. Подключается тестом вместо Illuminate — пакета в зависимостях
- * тестов нет, и UserState берёт `DB::table()` отсюда.
+ * Подставной построитель запросов для `Support\UserState` и `Support\LoginLog`:
+ * таблицы в памяти и счёт запросов. Подключается тестом вместо Illuminate —
+ * пакета в зависимостях тестов нет, и классы берут `DB::table()` отсюда.
  *
- * Понимает ровно то, что пишет UserState: `where` с `=` и `<`, `whereNotNull`,
- * `first`, `update`, `insertOrIgnore`, `delete`. `update` возвращает число
- * изменённых строк, как MySQL: строка, где значения уже такие, не считается.
+ * Понимает ровно то, что они пишут: `where` с `=` и `<`, `whereNotNull`,
+ * `orderBy`, `limit`, `first`, `get`, `update`, `insert`, `insertOrIgnore`,
+ * `delete`. `update` возвращает число изменённых строк, как MySQL: строка,
+ * где значения уже такие, не считается. `insert` нумерует строки сам, как
+ * автоинкремент; `insertOrIgnore` — по `user_id`, как первичный ключ
+ * `pba_user_state`.
  */
 
 namespace Illuminate\Database\Capsule {
@@ -44,6 +47,8 @@ namespace {
     {
         private string $table;
         private array $wheres = [];
+        private array $orders = [];
+        private ?int $limit = null;
 
         public function __construct(string $table)
         {
@@ -66,6 +71,48 @@ namespace {
             $this->wheres[] = [$column, 'not null', null];
 
             return $this;
+        }
+
+        public function orderBy(string $column, string $direction = 'asc'): self
+        {
+            $this->orders[] = [$column, strtolower($direction) === 'desc' ? -1 : 1];
+
+            return $this;
+        }
+
+        public function limit(int $limit): self
+        {
+            $this->limit = $limit;
+
+            return $this;
+        }
+
+        public function get(): array
+        {
+            FakeDb::$queries['select']++;
+            $rows = array_values($this->matching());
+            usort($rows, function (array $a, array $b): int {
+                foreach ($this->orders as [$column, $sign]) {
+                    $cmp = ($a[$column] ?? null) <=> ($b[$column] ?? null);
+                    if ($cmp !== 0) {
+                        return $cmp * $sign;
+                    }
+                }
+
+                return 0;
+            });
+
+            return array_map(static fn(array $row) => (object)$row, $this->limited($rows));
+        }
+
+        public function insert(array $values): bool
+        {
+            FakeDb::$queries['insert']++;
+            $rows = FakeDb::$tables[$this->table];
+            $id = $rows ? max(array_keys($rows)) + 1 : 1;
+            FakeDb::$tables[$this->table][$id] = ['id' => $id] + $values;
+
+            return true;
         }
 
         public function first()
@@ -122,12 +169,17 @@ namespace {
         public function delete(): int
         {
             FakeDb::$queries['delete']++;
-            $keys = array_keys($this->matching());
+            $keys = $this->limited(array_keys($this->matching()));
             foreach ($keys as $key) {
                 unset(FakeDb::$tables[$this->table][$key]);
             }
 
             return count($keys);
+        }
+
+        private function limited(array $items): array
+        {
+            return $this->limit === null ? $items : array_slice($items, 0, $this->limit);
         }
 
         private function matching(): array

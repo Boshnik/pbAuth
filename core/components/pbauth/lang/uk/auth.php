@@ -217,4 +217,28 @@ return [
     'security_ip' => 'IP-адреса: :ip',
     'security_not_you' => 'Якщо це були не ви, змініть пароль за посиланням:',
 
+    // страница «Безопасность»: журнал входов
+    'security_title' => 'Безпека',
+    'security_log_title' => 'Останні входи',
+    'security_log_hint' => 'Коли, звідки і як входили у ваш акаунт. Бачите незнайомий вхід — змініть пароль.',
+    'security_log_empty' => 'Записів поки немає.',
+    'security_col_date' => 'Дата',
+    'security_col_event' => 'Подія',
+    'security_col_method' => 'Спосіб',
+    'security_col_ip' => 'IP-адреса',
+    'security_col_device' => 'Пристрій',
+    'security_device_unknown' => 'невідомий пристрій',
+    'security_event_login' => 'Вхід',
+    'security_event_login_failed' => 'Невірний пароль',
+    'security_event_two_factor_failed' => 'Невірний код підтвердження',
+    'security_event_impersonate' => 'Вхід адміністратора',
+    'security_event_password_changed' => 'Зміна пароля',
+    'security_method_password' => 'пароль',
+    'security_method_two_factor' => 'пароль і код підтвердження',
+    'security_method_social' => 'через :provider',
+    'security_method_verify_email' => 'посилання підтвердження пошти',
+    'security_method_reset_password' => 'посилання відновлення пароля',
+    'security_method_profile' => 'у профілі',
+    'security_method_manager' => 'з панелі керування сайтом',
+
 ];

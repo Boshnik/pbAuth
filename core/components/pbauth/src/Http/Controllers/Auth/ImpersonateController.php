@@ -6,6 +6,7 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\ImpersonateToken;
+use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\SingleSession;
 
 /**
@@ -62,6 +63,9 @@ class ImpersonateController extends AuthController
         // В журнал менеджера: кто, под кем и когда — иначе действия на сайте от
         // имени пользователя потом не отличить от его собственных.
         $this->modx->logManagerAction('pbauth_impersonate', $this->userClassKey, $target->get('id'), $manager->get('id'));
+        // И в журнал самого пользователя: на странице «Безопасность» он увидит,
+        // что в аккаунт входил администратор, а не кто-то с его паролем.
+        $this->recordLogin($target, (string)(int)$manager->get('id'), LoginLog::IMPERSONATE);
 
         Dispatcher::fire(Dispatcher::AFTER_IMPERSONATE, [
             'user' => $target,

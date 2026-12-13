@@ -11,6 +11,7 @@ use Boshnik\PbAuth\Social\SocialUser;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Avatar;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\SocialState;
 use Boshnik\PbAuth\Support\TwoFactor;
@@ -28,6 +29,12 @@ class SocialController extends AuthController
 {
     public const STATE = 'pbauth.social';
     public const PENDING = 'pbauth.social_pending';
+
+    /**
+     * Провайдер текущего входа — для журнала. Свойством, а не параметром
+     * signIn(): сайты переопределяют signIn() с прежней сигнатурой.
+     */
+    protected string $socialProvider = '';
 
     /**
      * Уводим к провайдеру.
@@ -114,6 +121,7 @@ class SocialController extends AuthController
      */
     protected function resolve(string $provider, SocialUser $socialUser, string $intent, string $redirect)
     {
+        $this->socialProvider = $provider;
         $current = $this->currentUser();
         $account = $this->findLiveAccount($provider, $socialUser->id);
 
@@ -284,6 +292,7 @@ class SocialController extends AuthController
      */
     protected function register(string $provider, SocialUser $socialUser, string $redirect, bool $emailVerified)
     {
+        $this->socialProvider = $provider;
         $username = SocialAccounts::username($this->modx, $socialUser, $provider);
 
         $user = $this->modx->newObject($this->userClassKey);
@@ -438,6 +447,7 @@ class SocialController extends AuthController
 
         $this->authenticate($user);
         $this->fireWebLogin($user);
+        $this->recordLogin($user, LoginLog::METHOD_SOCIAL . $this->socialProvider);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'social' => true]);
 

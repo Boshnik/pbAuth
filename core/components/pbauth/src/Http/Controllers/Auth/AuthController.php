@@ -8,6 +8,7 @@ use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\SafeRedirect;
 use Boshnik\PbAuth\Support\SingleSession;
 use Boshnik\PbAuth\Support\SocialState;
@@ -61,6 +62,7 @@ class AuthController extends Controller
         // Меню профиля должно знать, показывать ли раздел второго фактора, а
         // рисуется оно в шаблоне-обёртке любой страницы профиля.
         $data['two_factor_available'] = (bool)Config::get('two_factor_enabled', true);
+        $data['security_available'] = $this->securityPageAvailable();
 
         if (!empty($_SESSION[SingleSession::KICKED])) {
             $data['kicked_message'] = lang('auth.session_taken_over');
@@ -111,6 +113,22 @@ class AuthController extends Controller
         }
 
         return $providers;
+    }
+
+    /**
+     * Есть ли что показать на странице «Безопасность».
+     */
+    protected function securityPageAvailable(): bool
+    {
+        return LoginLog::enabled();
+    }
+
+    /**
+     * Строка в журнал входов (Support\LoginLog). Сбой записи вход не ломает.
+     */
+    protected function recordLogin($user, string $method, string $event = LoginLog::LOGIN): void
+    {
+        LoginLog::record((int)($user ? $user->get('id') : 0), $event, $method);
     }
 
     protected function redirectTo(string $action, string $default = '/'): string
@@ -395,6 +413,7 @@ class AuthController extends Controller
 
         $this->authenticate($user);
         $this->fireWebLogin($user);
+        $this->recordLogin($user, LoginLog::METHOD_VERIFY_EMAIL);
 
         Dispatcher::fire(Dispatcher::AFTER_VERIFY_EMAIL, ['user' => $user]);
 

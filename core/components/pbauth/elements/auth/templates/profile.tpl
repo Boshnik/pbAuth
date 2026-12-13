@@ -15,6 +15,11 @@
                         <a href="{route 'pageTwoFactorSettings'}" class="nav-link text-dark">{lang 'auth.two_factor_link'}</a>
                     </li>
                 {/if}
+                {if $security_available}
+                    <li class="list-group-item{if $form == 'form.security'} fw-bold{/if}">
+                        <a href="{route 'pageSecurity'}" class="nav-link text-dark">{lang 'auth.security_title'}</a>
+                    </li>
+                {/if}
                 <li class="list-group-item">
                     <a href="{route 'logout'}" class="nav-link text-danger">Logout</a>
                 </li>
