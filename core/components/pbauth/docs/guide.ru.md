@@ -1121,6 +1121,7 @@ class MyDriver extends \Boshnik\PbAuth\Social\AbstractDriver
 | `backup_codes` | перевыпущены резервные коды |
 | `social_linked`, `social_unlinked` | привязана или отвязана соцсеть |
 | `email_changed` | почта сменена — письмо уходит на **прежний** адрес |
+| `logout_everywhere` | нажата «Выйти на всех устройствах» |
 
 В письме — что произошло, когда, с какого IP и ссылка на `/forgot-password`
 со строкой «если это были не вы — смените пароль». Паролей, кодов и токенов в
@@ -1183,6 +1184,34 @@ class MyDriver extends \Boshnik\PbAuth\Social\AbstractDriver
 `$form`, задайте странице свою обёртку: `'views' => ['security' =>
 'file:auth/templates/profile']`. При удалении пользователя его журнал
 удаляется.
+
+### Выйти на всех устройствах
+
+На странице «Безопасность» есть кнопка «Выйти на всех устройствах» (POST
+`/profile/security/logout-all`, имя `logoutEverywhere`). Она закрывает все
+сеансы пользователя, кроме текущего, пишет событие в журнал и шлёт письмо.
+Смена пароля в профиле и сброс по ссылке делают то же самое сами.
+
+**Как это работает.** Таблицы сессий нет. У пользователя в `pba_user_state`
+хранится момент `sessions_valid_after`, а каждая сессия при входе запоминает
+у себя время входа. На каждом запросе сайта (`OnHandleRequest`, рядом с
+проверкой «одного входа») сессия, вошедшая раньше этого момента, закрывается,
+и на форме входа человек видит «сеансы на всех устройствах были закрыты».
+Текущей сессии время входа обновляется, и она остаётся.
+
+- Сессия без метки времени — вошедшая до обновления pbAuth или мимо него —
+  считается вошедшей в момент 0: кнопка закрывает и её. Пока кнопку не
+  нажимали и пароль не меняли, никого не выкидывает.
+- Сессия менеджера, вошедшего под пользователем, не закрывается; менеджер
+  MODX (`mgr`) не затрагивается вовсе.
+- Цена — одно чтение строки `pba_user_state` на запрос вошедшего пользователя.
+  Если включён `single_session`, чтение у них общее. Пользователю без строки
+  в таблице ничего не заводится.
+
+```php
+'logout_everywhere'                => true, // false — ни кнопки, ни проверки
+'logout_others_on_password_change' => true, // закрывать сеансы при смене пароля
+```
 
 ---
 
@@ -1329,6 +1358,10 @@ return [
     'login_log_enabled' => true,
     'login_log_days'    => 90,
 
+    // «Выйти на всех устройствах»; смена пароля закрывает остальные сеансы
+    'logout_everywhere'                => true,
+    'logout_others_on_password_change' => true,
+
     // Подтверждение входа кодом
     'two_factor_enabled'       => true,
     'two_factor_window'        => 1,
@@ -1381,6 +1414,7 @@ return [
 | `/profile/email/cancel` | — | `cancelEmailChange` |
 | `/profile/password` | `pageChangePassword` | `changePassword` |
 | `/profile/security` | `pageSecurity` | — |
+| `/profile/security/logout-all` | — | `logoutEverywhere` |
 | `/logout` | `logout` | — |
 | `/verify-email/{token}` | `verifyEmail` | — |
 | `/impersonate/{id}` | `impersonate` | — |

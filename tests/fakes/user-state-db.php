@@ -161,6 +161,7 @@ namespace {
                 'pending_email' => null,
                 'pending_email_token' => null,
                 'pending_email_expires' => 0,
+                'sessions_valid_after' => 0,
             ], $values);
 
             return 1;

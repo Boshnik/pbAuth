@@ -9,6 +9,7 @@ use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\LoginLog;
+use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\SafeRedirect;
 use Boshnik\PbAuth\Support\SingleSession;
 use Boshnik\PbAuth\Support\SocialState;
@@ -69,6 +70,11 @@ class AuthController extends Controller
             unset($_SESSION[SingleSession::KICKED]);
         }
 
+        if (!empty($_SESSION[LogoutEverywhere::REVOKED])) {
+            $data['kicked_message'] = lang('auth.sessions_revoked');
+            unset($_SESSION[LogoutEverywhere::REVOKED]);
+        }
+
         // Провайдер возвращает человека переходом по ссылке, поэтому сообщение
         // об исходе везём через сессию и показываем на первой же странице.
         if (!empty($_SESSION['pbauth.social_message'])) {
@@ -120,7 +126,25 @@ class AuthController extends Controller
      */
     protected function securityPageAvailable(): bool
     {
-        return LoginLog::enabled();
+        return LoginLog::enabled() || LogoutEverywhere::enabled();
+    }
+
+    /**
+     * Смена и сброс пароля закрывают остальные сессии пользователя
+     * (`logout_others_on_password_change`). Пароль уже сменён, поэтому сбой
+     * здесь — строка в лог, а не ошибка в ответ.
+     */
+    protected function closeOtherSessions(int $userId): void
+    {
+        if (!LogoutEverywhere::onPasswordChange()) {
+            return;
+        }
+
+        try {
+            LogoutEverywhere::revoke($userId);
+        } catch (\Throwable $e) {
+            $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] Не закрыты остальные сессии пользователя ' . $userId . ': ' . $e->getMessage());
+        }
     }
 
     /**
@@ -271,6 +295,7 @@ class AuthController extends Controller
         }
 
         SingleSession::claim($user);
+        LogoutEverywhere::stamp((int)$user->get('id'));
     }
 
     /**

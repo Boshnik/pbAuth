@@ -6,6 +6,7 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\LoginLog;
+use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\SingleSession;
 
 class LoginController extends AuthController
@@ -61,6 +62,7 @@ class LoginController extends AuthController
         // если сессия её несла, к этому входу не относится.
         SingleSession::release();
         SingleSession::claim($user);
+        LogoutEverywhere::stamp((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_PASSWORD);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user]);

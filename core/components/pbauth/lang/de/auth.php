@@ -241,4 +241,13 @@ return [
     'security_method_profile' => 'im Profil',
     'security_method_manager' => 'aus dem Verwaltungsbereich der Website',
 
+    // выйти на всех устройствах
+    'security_subject_logout_everywhere' => 'Auf allen Geräten abgemeldet',
+    'security_text_logout_everywhere' => 'Die Sitzungen Ihres Kontos wurden auf allen Geräten beendet, außer auf dem, von dem aus dies geschah.',
+    'security_event_logout_everywhere' => 'Abmeldung auf allen Geräten',
+    'security_logout_title' => 'Auf allen Geräten abmelden',
+    'security_logout_hint' => 'Beendet alle Sitzungen Ihres Kontos außer dieser: Auf anderen Geräten ist eine neue Anmeldung nötig. Eine Passwortänderung bewirkt dasselbe.',
+    'security_logout_submit' => 'Auf allen Geräten abmelden',
+    'security_logout_done' => 'Die Sitzungen auf allen anderen Geräten wurden beendet.',
+    'sessions_revoked' => 'Sie wurden abgemeldet: Die Sitzungen auf allen Geräten wurden beendet. Bitte melden Sie sich erneut an.',
 ];

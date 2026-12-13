@@ -30,6 +30,7 @@ class SecurityNotice
     public const SOCIAL_LINKED = 'social_linked';
     public const SOCIAL_UNLINKED = 'social_unlinked';
     public const EMAIL_CHANGED = 'email_changed';
+    public const LOGOUT_EVERYWHERE = 'logout_everywhere';
 
     public const EVENTS = [
         self::PASSWORD_CHANGED,
@@ -40,6 +41,7 @@ class SecurityNotice
         self::SOCIAL_LINKED,
         self::SOCIAL_UNLINKED,
         self::EMAIL_CHANGED,
+        self::LOGOUT_EVERYWHERE,
     ];
 
     /**

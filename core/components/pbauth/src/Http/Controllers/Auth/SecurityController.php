@@ -3,10 +3,13 @@
 namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PbAuth\Support\LoginLog;
+use Boshnik\PbAuth\Support\LogoutEverywhere;
+use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\UserAgent;
 
 /**
- * Страница «Безопасность» в профиле: последние входы в аккаунт.
+ * Страница «Безопасность» в профиле: последние входы в аккаунт и кнопка
+ * «Выйти на всех устройствах».
  *
  * Человек видит, когда, откуда и каким способом входили в его аккаунт, и
  * замечает чужое. Всё, что печатается, кроме меток, пришло от клиента
@@ -27,7 +30,26 @@ class SecurityController extends AuthController
             'title' => lang('auth.security_title'),
             'log_enabled' => $logEnabled,
             'entries' => $logEnabled ? $this->entries(LoginLog::recent($userId, static::ENTRIES)) : [],
+            'logout_everywhere' => LogoutEverywhere::enabled(),
         ]);
+    }
+
+    /**
+     * Закрывает все сессии пользователя, кроме этой (Support\LogoutEverywhere).
+     */
+    public function logoutEverywhere()
+    {
+        if (!LogoutEverywhere::enabled()) {
+            abort(404);
+        }
+
+        $user = $this->modx->user;
+        LogoutEverywhere::revoke((int)$user->get('id'));
+
+        $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::LOGOUT_EVERYWHERE);
+        SecurityNotice::send($user, SecurityNotice::LOGOUT_EVERYWHERE);
+
+        return response()->success(lang('auth.security_logout_done'), route('pageSecurity'));
     }
 
     protected function guardAvailable(): void

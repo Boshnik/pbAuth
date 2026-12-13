@@ -10,6 +10,9 @@
  - sign-in log `pba_login_log` (`login_log_enabled`, `login_log_days`) and the
    "Security" page `/profile/security` (`pageSecurity`, `SecurityController`,
    `form.security.tpl`) with the last 20 entries
+ - "Sign out on all devices" on the "Security" page (`logoutEverywhere`,
+   setting `logout_everywhere`); changing or resetting the password closes the
+   other sessions (`logout_others_on_password_change`)
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`
@@ -96,6 +99,8 @@
  - the code used to turn two-factor on is no longer accepted for sign-in
  - the manager's "Log in as user" link is built from `site_url`, so it works
    on a site in a subdirectory
+ - the sign-in page explains why a session was closed by `single_session`
+   (the message was lost with the session MODX destroys)
 
 ### Removed
  - `ConfirmPasswordController`, routes `/confirm-password`
@@ -158,6 +163,13 @@
    `security_event_*`, `security_method_*` and template `form.security.tpl`;
    a site that sets `views.profile` to a template without `$form` sets
    `views.security` as well
+ - migration `add_sessions_valid_after_to_pba_user_state`, run right after the
+   files; sessions opened before the update count as opened at 0, so "sign out
+   on all devices" and a password change close them too; a request of a
+   signed-in user reads `pba_user_state` once (shared with `single_session`);
+   new keys `security_subject_logout_everywhere`,
+   `security_text_logout_everywhere`, `security_event_logout_everywhere`,
+   `security_logout_*`, `sessions_revoked`
 
 ## [1.1.1-pl] - 2026-10-14
 

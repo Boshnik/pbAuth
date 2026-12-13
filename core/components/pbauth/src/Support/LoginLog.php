@@ -31,6 +31,7 @@ class LoginLog
     public const TWO_FACTOR_FAILED = 'two_factor_failed';
     public const IMPERSONATE = 'impersonate';
     public const PASSWORD_CHANGED = 'password_changed';
+    public const LOGOUT_EVERYWHERE = 'logout_everywhere';
 
     public const METHOD_PASSWORD = 'password';
     public const METHOD_TWO_FACTOR = 'two_factor';

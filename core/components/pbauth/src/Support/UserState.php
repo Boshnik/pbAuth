@@ -8,7 +8,8 @@ use Illuminate\Database\Capsule\Manager as DB;
  * Единственное место, которое читает и пишет `pba_user_state`.
  *
  * Здесь лежит служебное состояние pbAuth у пользователя: второй фактор,
- * закреплённая сессия, признак «вошёл только соцсетью». Раньше всё это жило
+ * закреплённая сессия, признак «вошёл только соцсетью», момент «выйти на
+ * всех устройствах». Раньше всё это жило
  * в `modx_user_attributes.extended` под ключом `pbauth`, было видно в
  * менеджере и откатывалось сохранением давно открытой формы пользователя.
  * Переносит миграция `10000000000001_create_pba_user_state_table`.
@@ -194,6 +195,24 @@ class UserState
     public static function sessionMatches(string $storedHash, string $sessionId): bool
     {
         return $storedHash !== '' && $sessionId !== '' && hash_equals($storedHash, static::hashSession($sessionId));
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Выйти на всех устройствах                                           */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Момент, раньше которого сессии пользователя недействительны; 0 — нет.
+     * Без строки и без колонки (миграция ещё не прошла) — 0.
+     */
+    public static function sessionsValidAfter(int $userId): int
+    {
+        return (int)(static::row($userId)['sessions_valid_after'] ?? 0);
+    }
+
+    public static function revokeSessions(int $userId, int $time): void
+    {
+        static::update($userId, ['sessions_valid_after' => max(0, $time)]);
     }
 
     /* ------------------------------------------------------------------ */

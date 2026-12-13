@@ -7,6 +7,7 @@ use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\LoginLog;
+use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\ResetToken;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\SingleSession;
@@ -48,6 +49,9 @@ class ResetPasswordController extends AuthController
 
         Dispatcher::fire(Dispatcher::AFTER_RESET_PASSWORD, ['user' => $user]);
         SecurityNotice::send($user, SecurityNotice::PASSWORD_RESET);
+        // Прежний пароль мог быть у чужого: его сессии закрываются. Вход ниже
+        // получит метку позже этого момента и останется жить.
+        $this->closeOtherSessions((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_RESET_PASSWORD, LoginLog::PASSWORD_CHANGED);
 
         // Ссылка из письма доказывает доступ к почте, а не к телефону: второй
@@ -75,6 +79,7 @@ class ResetPasswordController extends AuthController
         // Процессор MODX про наш учёт сессий не знает — закрепляем сами.
         SingleSession::release();
         SingleSession::claim($user);
+        LogoutEverywhere::stamp((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_RESET_PASSWORD);
 
         return response()->success('', $this->redirectTo('reset_password'));

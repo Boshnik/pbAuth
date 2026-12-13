@@ -103,6 +103,25 @@ class SingleSession
 
     protected static function kick(\modX $modx, $user): void
     {
+        static::endSiteSession($user);
+
+        $_SESSION[static::KICKED] = true;
+    }
+
+    /**
+     * Закрывает пользователю сессию сайта во всех контекстах, кроме `mgr`.
+     * Общая для «одного входа» и «выйти на всех устройствах».
+     *
+     * Сняв последний контекст, MODX уничтожает сессию целиком
+     * (modUser::endSession()) и удаляет её cookie — а с ней и флаг, по
+     * которому страница входа объясняет, что произошло. Поэтому на месте
+     * уничтоженной открывается новая пустая сессия: вызывающий кладёт в неё
+     * свой флаг.
+     */
+    public static function endSiteSession($user): void
+    {
+        $wasActive = session_status() === PHP_SESSION_ACTIVE;
+
         foreach (array_keys($_SESSION['modx.user.contextTokens'] ?? []) as $context) {
             if ($context === 'mgr') {
                 continue;
@@ -114,6 +133,9 @@ class SingleSession
             unset($_SESSION[$context . 'Validated']);
         }
 
-        $_SESSION[static::KICKED] = true;
+        if ($wasActive && session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            session_id(session_create_id());
+            session_start();
+        }
     }
 }

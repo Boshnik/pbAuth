@@ -277,6 +277,7 @@ echo PHP_EOL, '--- Журнал входов печатает присланно
 // вход с такой строкой открывает страницу «Безопасность» у владельца.
 $security = $fenom->fetch('auth/chunks/form.security.tpl', [
     'log_enabled' => true,
+    'logout_everywhere' => true,
     'entries' => [[
         'date' => $payload,
         'event' => $payload,

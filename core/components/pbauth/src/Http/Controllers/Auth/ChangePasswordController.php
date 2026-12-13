@@ -34,6 +34,7 @@ class ChangePasswordController extends AuthController
         SocialAccounts::markPasswordless($this->modx->user, false);
 
         Dispatcher::fire(Dispatcher::AFTER_CHANGE_PASSWORD, ['user' => $this->modx->user]);
+        $this->closeOtherSessions((int)$this->modx->user->get('id'));
         SecurityNotice::send($this->modx->user, SecurityNotice::PASSWORD_CHANGED);
         $this->recordLogin($this->modx->user, LoginLog::METHOD_PROFILE, LoginLog::PASSWORD_CHANGED);
 

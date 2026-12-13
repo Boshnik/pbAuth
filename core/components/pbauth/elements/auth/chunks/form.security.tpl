@@ -40,3 +40,15 @@
         {/if}
     </div>
 {/if}
+
+{if $logout_everywhere}
+    <form class="border border-danger rounded-4 p-4" action="{route 'logoutEverywhere'}" method="post" pb-form>
+        <input type="hidden" name="_token" value="{csrf_token}">
+        <h5>{lang 'auth.security_logout_title'}</h5>
+        <p class="small">{lang 'auth.security_logout_hint'}</p>
+        <button type="submit" class="btn btn-danger">
+            <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>
+            <span role="status">{lang 'auth.security_logout_submit'}</span>
+        </button>
+    </form>
+{/if}

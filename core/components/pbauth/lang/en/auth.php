@@ -241,4 +241,13 @@ return [
     'security_method_profile' => 'in the profile',
     'security_method_manager' => 'from the site control panel',
 
+    // выйти на всех устройствах
+    'security_subject_logout_everywhere' => 'Signed out on all devices',
+    'security_text_logout_everywhere' => 'Sessions in your account were closed on all devices except the one it was done from.',
+    'security_event_logout_everywhere' => 'Sign-out on all devices',
+    'security_logout_title' => 'Sign out on all devices',
+    'security_logout_hint' => 'Closes every session in your account except this one: other devices will have to sign in again. Changing the password does the same.',
+    'security_logout_submit' => 'Sign out on all devices',
+    'security_logout_done' => 'Sessions on all other devices were closed.',
+    'sessions_revoked' => 'You were signed out: sessions on all devices were closed. Please sign in again.',
 ];
