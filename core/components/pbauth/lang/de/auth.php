@@ -253,4 +253,8 @@ return [
     'security_logout_submit' => 'Auf allen Geräten abmelden',
     'security_logout_done' => 'Die Sitzungen auf allen anderen Geräten wurden beendet.',
     'sessions_revoked' => 'Sie wurden abgemeldet: Die Sitzungen auf allen Geräten wurden beendet. Bitte melden Sie sich erneut an.',
+
+    // QR-код при подключении второго фактора
+    'two_factor_step_qr' => 'Fügen Sie das Konto hinzu: Scannen Sie den QR-Code mit der App. Am Telefon können Sie stattdessen auf den Link tippen, und ohne Scanner den Schlüssel von Hand eingeben.',
+    'two_factor_qr_alt' => 'QR-Code für die Authenticator-App',
 ];

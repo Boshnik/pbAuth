@@ -90,10 +90,22 @@
                 {lang 'auth.two_factor_step_app'}
             </li>
             <li class="mb-3">
-                {lang 'auth.two_factor_step_secret'}
-                {* На телефоне ссылка открывает приложение сама. На компьютере
-                   секрет вводят руками - он рядом, разбит по четыре знака.
-                   Хотите QR - нарисуйте его любой JS-библиотекой из этого uri. *}
+                {if $otpauth_qr}{lang 'auth.two_factor_step_qr'}{else}{lang 'auth.two_factor_step_secret'}{/if}
+                {* QR рисуется сервером прямо в странице (Support\QrCode): никаких
+                   запросов наружу и адреса-картинки с секретом. Путь - одни
+                   буквы и цифры. Ссылка и ключ остаются запасным путём: на
+                   телефоне ссылка открывает приложение сама, на компьютере ключ
+                   вводят руками - он разбит по четыре знака. *}
+                {if $otpauth_qr}
+                    <div class="mt-2 mb-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {$otpauth_qr.view|escape} {$otpauth_qr.view|escape}"
+                             width="{$otpauth_qr.size|escape}" height="{$otpauth_qr.size|escape}" shape-rendering="crispEdges"
+                             role="img" aria-label="{lang 'auth.two_factor_qr_alt'}" data-pbauth-totp-qr>
+                            <rect width="{$otpauth_qr.view|escape}" height="{$otpauth_qr.view|escape}" fill="#fff"/>
+                            <path fill="#000" d="{$otpauth_qr.path|escape}"/>
+                        </svg>
+                    </div>
+                {/if}
                 <p class="mt-2 mb-1">
                     <a href="{$otpauth_uri|escape}" data-pbauth-totp-uri="{$otpauth_uri|escape}">{lang 'auth.two_factor_open_app'}</a>
                 </p>

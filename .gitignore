@@ -2,3 +2,4 @@
 _build/resolvers/symlinks.php
 _packages/
 tests/vendor/
+tests/output/

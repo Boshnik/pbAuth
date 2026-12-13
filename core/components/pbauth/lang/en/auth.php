@@ -253,4 +253,8 @@ return [
     'security_logout_submit' => 'Sign out on all devices',
     'security_logout_done' => 'Sessions on all other devices were closed.',
     'sessions_revoked' => 'You were signed out: sessions on all devices were closed. Please sign in again.',
+
+    // QR-код при подключении второго фактора
+    'two_factor_step_qr' => 'Add the account to it: scan the QR code with the app. On a phone you can tap the link instead, and with nothing to scan, type the key by hand.',
+    'two_factor_qr_alt' => 'QR code for the authenticator app',
 ];

@@ -9,6 +9,7 @@ use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\LoginLog;
+use Boshnik\PbAuth\Support\QrCode;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\Totp;
 use Boshnik\PbAuth\Support\TwoFactor;
@@ -154,6 +155,7 @@ class TwoFactorController extends AuthController
                 $user->getOne('Profile')->get('email') ?: $user->get('username'),
                 $this->issuer()
             );
+            $data['otpauth_qr'] = $this->qrCode($data['otpauth_uri']);
         }
 
         return $this->page('profile', 'two_factor', $data);
@@ -292,6 +294,26 @@ class TwoFactorController extends AuthController
         ];
 
         return $secret;
+    }
+
+    /**
+     * QR-код ссылки частями для шаблона (Support\QrCode::svgParts()) или null.
+     * Рисуется в самой странице: отдельный адрес-картинка нёс бы секрет в URL
+     * и в журналы сервера. Не вышло — остаются ссылка и ключ текстом.
+     */
+    protected function qrCode(string $uri): ?array
+    {
+        if (!Config::get('two_factor_qr', true)) {
+            return null;
+        }
+
+        try {
+            return QrCode::svgParts($uri, 200);
+        } catch (\Throwable $e) {
+            $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] QR-код второго фактора не построен: ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     protected function issuer(): string

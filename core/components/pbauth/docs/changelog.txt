@@ -22,6 +22,9 @@
    the site session under the user and redirects to the user in the manager
    (`redirects.impersonate_stop`); manager log `pbauth_impersonate_stop`,
    event `Dispatcher::IMPERSONATE_STOPPED`
+ - QR code of the `otpauth://` link on the two-factor setup page, drawn inline as
+   SVG by a built-in encoder (`Support\QrCode`, byte mode, level M, versions
+   1-15); setting `two_factor_qr`, variable `otpauth_qr` in `form.twoFactor.tpl`
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

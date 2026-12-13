@@ -329,6 +329,25 @@ check(
         && trim($fenom->fetch('auth/chunks/impersonate.banner.tpl', [])) === ''
 );
 
+echo PHP_EOL, '--- QR-код подключения второго фактора ---', PHP_EOL;
+
+// Путь QR приходит из PHP и печатается экранированным, как любое поле:
+// нагрузка в нём не должна выйти из атрибута `d`.
+$setup = [
+    'two_factor_on' => false,
+    'otpauth_uri' => 'otpauth://totp/Site:a?secret=ABC',
+    'secret_readable' => 'ABCD EFGH',
+    'errors' => [],
+    'success_message' => '',
+    'error_message' => '',
+    'backup_codes' => [],
+];
+$qrPage = $fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup + ['otpauth_qr' => ['view' => 37, 'size' => 200, 'path' => 'M4 4h7v1h-7z' . $payload]]);
+check('form.twoFactor.tpl рисует svg из otpauth_qr', str_contains($qrPage, '<svg') && str_contains($qrPage, 'viewBox="0 0 37 37"') && str_contains($qrPage, 'width="200"'));
+check('путь QR экранирован', !str_contains($qrPage, $breakout) && str_contains($qrPage, 'M4 4h7v1h-7z&quot; autofocus'));
+check('ссылка и ключ остаются рядом с QR', str_contains($qrPage, 'otpauth://totp/Site:a?secret=ABC') && str_contains($qrPage, 'ABCD EFGH'));
+check('нет otpauth_qr - нет svg', !str_contains($fetched = $fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup), '<svg') && str_contains($fetched, 'ABCD EFGH'));
+
 array_map('unlink', glob($cache . '*'));
 array_map('unlink', glob($probe . '*'));
 @rmdir($cache);
