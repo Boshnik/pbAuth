@@ -8,6 +8,7 @@ use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\SafeRedirect;
@@ -25,9 +26,9 @@ class AuthController extends Controller
     public $profileClassKey = \modUserProfile::class;
 
     /**
-     * Не снимать с сессии пометку SingleSession::EXEMPT при входе. Ставит
-     * только вход менеджера под пользователем; любой другой вход пометку
-     * снимает.
+     * Не снимать с сессии пометку SingleSession::EXEMPT и запись режима
+     * Support\Impersonation при входе. Ставит только вход менеджера под
+     * пользователем; любой другой вход и то и другое снимает.
      */
     protected bool $keepSessionExempt = false;
 
@@ -267,7 +268,7 @@ class AuthController extends Controller
         }
 
         if (!$this->keepSessionExempt) {
-            SingleSession::release();
+            Impersonation::forget();
         }
 
         if ($attributes === null) {

@@ -6,6 +6,7 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\ResetToken;
@@ -77,7 +78,7 @@ class ResetPasswordController extends AuthController
         }
 
         // Процессор MODX про наш учёт сессий не знает — закрепляем сами.
-        SingleSession::release();
+        Impersonation::forget();
         SingleSession::claim($user);
         LogoutEverywhere::stamp((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_RESET_PASSWORD);

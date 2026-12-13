@@ -5,6 +5,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\SingleSession;
@@ -58,9 +59,9 @@ class LoginController extends AuthController
         }
 
         // Обычный вход идёт через процессор MODX, а он про наш учёт сессий не
-        // знает — закрепляем сами. Пометка входа менеджера под пользователем,
-        // если сессия её несла, к этому входу не относится.
-        SingleSession::release();
+        // знает — закрепляем сами. Режим менеджера под пользователем, если
+        // сессия в нём была, к этому входу не относится.
+        Impersonation::forget();
         SingleSession::claim($user);
         LogoutEverywhere::stamp((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_PASSWORD);
@@ -279,12 +280,22 @@ class LoginController extends AuthController
         $_SESSION['login_failed'] = (int)($_SESSION['login_failed'] ?? 0) + 1;
     }
 
+    /**
+     * Процессор снимает с сессии только контексты сайта, которые ему назвали,
+     * и только принадлежащие этому пользователю: токен `mgr` в той же сессии
+     * остаётся, и менеджер, вышедший с сайта из-под пользователя, в панели
+     * остаётся вошедшим. Дополнительные контексты называются те же, что при
+     * входе, — иначе в них пользователь так и остался бы вошедшим.
+     */
     public function logout()
     {
         $user = $this->modx->user;
-        $this->modx->runProcessor($this->getProccesorPath('logout'));
+        $this->modx->runProcessor($this->getProccesorPath('logout'), [
+            'login_context' => $this->modx->context->key ?? 'web',
+            'add_contexts' => implode(',', array_diff($this->getContexts(), ['mgr'])),
+        ]);
 
-        SingleSession::release();
+        Impersonation::forget();
 
         Dispatcher::fire(Dispatcher::AFTER_LOGOUT, ['user' => $user]);
 

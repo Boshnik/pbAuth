@@ -5,6 +5,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\ImpersonateToken;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\SingleSession;
@@ -56,6 +57,7 @@ class ImpersonateController extends AuthController
         // менеджерскую и настоящего пользователя выкинет. authenticate() снял
         // бы пометку, как при обычном входе, — здесь её сохраняем.
         SingleSession::exempt();
+        Impersonation::start((int)$manager->get('id'), (int)$target->get('id'));
         $this->keepSessionExempt = true;
 
         $this->authenticate($target);

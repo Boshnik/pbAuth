@@ -13,6 +13,9 @@
  - "Sign out on all devices" on the "Security" page (`logoutEverywhere`,
    setting `logout_everywhere`); changing or resetting the password closes the
    other sessions (`logout_others_on_password_change`)
+ - impersonation state in the session (`Support\Impersonation`): the site
+   session under the user is closed once the manager signs out of the
+   manager, another user signs in or `impersonate_ttl` (7200) runs out
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`
@@ -75,6 +78,8 @@
    one query per attempt
 
 ### Fixed
+ - sign-out also closes the additional contexts it signed in to
+   (`pageblocks_contexts`)
  - a Telegram link no longer stores the widget signature `hash` in
    `pba_social_accounts.properties`; rows saved earlier keep it
  - sign-in and the old password on change no longer require 8 characters;
