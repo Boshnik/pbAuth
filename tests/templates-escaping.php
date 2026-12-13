@@ -348,6 +348,18 @@ check('путь QR экранирован', !str_contains($qrPage, $breakout) &&
 check('ссылка и ключ остаются рядом с QR', str_contains($qrPage, 'otpauth://totp/Site:a?secret=ABC') && str_contains($qrPage, 'ABCD EFGH'));
 check('нет otpauth_qr - нет svg', !str_contains($fetched = $fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup), '<svg') && str_contains($fetched, 'ABCD EFGH'));
 
+echo PHP_EOL, '--- Обязательный второй фактор: кнопки выключения нет ---', PHP_EOL;
+
+$enabledPage = ['two_factor_on' => true, 'backup_codes_left' => 8, 'errors' => [], 'success_message' => '', 'error_message' => '', 'backup_codes' => []];
+// Заглушки `route` и `lang` здесь печатают пустое, поэтому формы считаются
+// по разметке: у обычного их две (перевыпуск кодов и выключение).
+check('обычному - форма выключения есть', substr_count($fenom->fetch('auth/chunks/form.twoFactor.tpl', $enabledPage), '<form') === 2 && str_contains($fenom->fetch('auth/chunks/form.twoFactor.tpl', $enabledPage), 'btn-danger'));
+$requiredPage = $fenom->fetch('auth/chunks/form.twoFactor.tpl', $enabledPage + ['two_factor_required' => true]);
+check('обязательному - формы выключения нет', !str_contains($requiredPage, 'btn-danger') && str_contains($requiredPage, '<p class="small text-muted mb-0">'));
+check('обязательному - перевыпуск кодов остаётся', substr_count($requiredPage, '<form') === 1 && str_contains($requiredPage, 'btn-outline-dark'));
+check('не подключён - предупреждение на странице', str_contains($fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup + ['two_factor_required' => true]), 'role="alert"'));
+check('не обязателен - предупреждения нет', !str_contains($fenom->fetch('auth/chunks/form.twoFactor.tpl', $setup), 'role="alert"'));
+
 array_map('unlink', glob($cache . '*'));
 array_map('unlink', glob($probe . '*'));
 @rmdir($cache);

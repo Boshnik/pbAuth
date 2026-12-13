@@ -10,6 +10,7 @@ use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\QrCode;
+use Boshnik\PbAuth\Support\RequiredTwoFactor;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\Totp;
 use Boshnik\PbAuth\Support\TwoFactor;
@@ -140,6 +141,10 @@ class TwoFactorController extends AuthController
             'title' => lang('auth.two_factor_settings_title'),
             'two_factor_on' => $enabled,
             'backup_codes_left' => $enabled ? TwoFactor::backupCodesLeft($user) : 0,
+            // Группа обязана держать второй фактор включённым
+            // (`two_factor_required_groups`): выключить нельзя, а пока не
+            // подключён — другие страницы сайта закрыты.
+            'two_factor_required' => RequiredTwoFactor::requiredFor($user),
             // Пароля не знает (завёлся соцсетью): подтверждать только кодом.
             'passwordless' => SocialAccounts::isPasswordless($user),
             // Показываются один раз, сразу после включения или перевыпуска.
@@ -207,6 +212,12 @@ class TwoFactorController extends AuthController
         $request->validate(Config::rules('two_factor_disable'));
 
         $user = $this->modx->user;
+
+        // До подтверждения: код на отказ тратить незачем.
+        if (RequiredTwoFactor::requiredFor($user)) {
+            return response()->error(lang('auth.two_factor_required_cannot_disable'), [], 403);
+        }
+
         if ($refusal = $this->confirmOwner($user, $request)) {
             return $refusal;
         }

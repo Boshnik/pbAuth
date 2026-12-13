@@ -257,4 +257,8 @@ return [
     // QR-код при подключении второго фактора
     'two_factor_step_qr' => 'Add the account to it: scan the QR code with the app. On a phone you can tap the link instead, and with nothing to scan, type the key by hand.',
     'two_factor_qr_alt' => 'QR code for the authenticator app',
+
+    // обязательный второй фактор для групп
+    'two_factor_required' => 'Two-step confirmation is required for your account. Turn it on to keep using the site.',
+    'two_factor_required_cannot_disable' => 'Two-step confirmation is required for your account and cannot be turned off.',
 ];

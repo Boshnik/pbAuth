@@ -51,6 +51,11 @@
         </button>
     </form>
 
+    {if $two_factor_required}
+    {* Группа обязана держать второй фактор включённым - кнопки нет, а
+       контроллер откажет и на присланную форму. *}
+    <p class="small text-muted mb-0">{lang 'auth.two_factor_required_cannot_disable'}</p>
+    {else}
     <form class="border border-danger rounded-4 p-4" action="{route 'twoFactorDisable'}" method="post" pb-form>
         <input type="hidden" name="_token" value="{csrf_token}">
         <h5>{lang 'auth.two_factor_disable_title'}</h5>
@@ -76,6 +81,7 @@
             <span role="status">{lang 'auth.two_factor_disable_submit'}</span>
         </button>
     </form>
+    {/if}
 
 {else}
 
@@ -83,6 +89,9 @@
         <input type="hidden" name="_token" value="{csrf_token}">
 
         <h4>{lang 'auth.two_factor_settings_title'}</h4>
+        {if $two_factor_required}
+            <p class="text-danger" role="alert">{lang 'auth.two_factor_required'}</p>
+        {/if}
         <p>{lang 'auth.two_factor_setup_intro'}</p>
 
         <ol class="mb-4">

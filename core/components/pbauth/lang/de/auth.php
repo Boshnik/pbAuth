@@ -257,4 +257,8 @@ return [
     // QR-код при подключении второго фактора
     'two_factor_step_qr' => 'Fügen Sie das Konto hinzu: Scannen Sie den QR-Code mit der App. Am Telefon können Sie stattdessen auf den Link tippen, und ohne Scanner den Schlüssel von Hand eingeben.',
     'two_factor_qr_alt' => 'QR-Code für die Authenticator-App',
+
+    // обязательный второй фактор для групп
+    'two_factor_required' => 'Für Ihr Konto ist die Bestätigung der Anmeldung Pflicht. Aktivieren Sie sie, um die Website weiter zu nutzen.',
+    'two_factor_required_cannot_disable' => 'Für Ihr Konto ist die Bestätigung der Anmeldung Pflicht und kann nicht ausgeschaltet werden.',
 ];
