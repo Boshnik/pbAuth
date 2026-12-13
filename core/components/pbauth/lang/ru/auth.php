@@ -77,6 +77,7 @@ return [
     'impersonate_blocked' => 'Пользователь заблокирован',
     'impersonate_banner' => 'Вы вошли как :username (id :id)',
     'impersonate_stop' => 'Вернуться в админку',
+    'impersonate_inactive' => 'Вход под пользователем из панели управления не действует',
 
     // resend verification
     'resend_verification_title' => 'Повторная отправка ссылки',

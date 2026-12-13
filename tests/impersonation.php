@@ -61,6 +61,7 @@ namespace {
 
     require __DIR__ . '/../core/components/pbauth/src/Support/SingleSession.php';
     require __DIR__ . '/../core/components/pbauth/src/Support/Impersonation.php';
+    require __DIR__ . '/../core/components/pbauth/src/Events/Dispatcher.php';
 }
 
 namespace {
@@ -195,6 +196,18 @@ check('status() при чужом менеджере - не действует',
 
 $_SESSION = ['modx.user.contextTokens' => ['web' => 42]];
 check('status() у обычного пользователя - не действует', Impersonation::status(new modX('web', $user)) === $off);
+
+echo PHP_EOL, '--- Возврат в админку: маршрут и настройки ---', PHP_EOL;
+
+$root = __DIR__ . '/../core/components/pbauth/';
+$routes = (string)file_get_contents($root . 'routes/impersonate.php');
+check('POST /impersonate/stop с именем impersonateStop', (bool)preg_match("~Route::post\\('/impersonate/stop',\\s*Controllers::action\\('impersonate',\\s*'stop'\\)\\)\\s*->name\\('impersonateStop'\\)~", $routes));
+check('без middleware: права проверяет контроллер', !str_contains($routes, "middleware('auth')"));
+
+$defaults = include $root . 'config/defaults.php';
+check('impersonate_ttl по умолчанию 7200', ($defaults['impersonate_ttl'] ?? null) === 7200);
+check('redirects.impersonate_stop по умолчанию пуст', ($defaults['redirects']['impersonate_stop'] ?? null) === '');
+check('слушатели IMPERSONATE_STOPPED по умолчанию пусты', ($defaults['listeners'][\Boshnik\PbAuth\Events\Dispatcher::IMPERSONATE_STOPPED] ?? null) === []);
 
 echo PHP_EOL, $fail === 0 ? 'Все проверки прошли' : "Провалов: {$fail}", PHP_EOL;
 exit($fail === 0 ? 0 : 1);

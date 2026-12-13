@@ -41,6 +41,9 @@ class Dispatcher
     /** Менеджер вошёл на сайт под чужой учётной записью. */
     public const AFTER_IMPERSONATE = 'pbAuthAfterImpersonate';
 
+    /** Менеджер вернулся в админку с плашки на сайте. */
+    public const IMPERSONATE_STOPPED = 'pbAuthImpersonateStopped';
+
     protected static ?self $instance = null;
 
     protected array $listeners = [];

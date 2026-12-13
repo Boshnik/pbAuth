@@ -77,6 +77,7 @@ return [
     'impersonate_blocked' => 'Benutzer ist gesperrt',
     'impersonate_banner' => 'Sie sind angemeldet als :username (ID :id)',
     'impersonate_stop' => 'Zurück zum Manager',
+    'impersonate_inactive' => 'Keine Anmeldung als Benutzer aus dem Manager aktiv',
 
     // resend verification
     'resend_verification_title' => 'Bestätigungslink erneut senden',

@@ -76,4 +76,48 @@ class ImpersonateController extends AuthController
 
         return redirect($this->redirectTo('impersonate'));
     }
+
+    /**
+     * «Вернуться в админку» с плашки на сайте: сессия сайта под пользователем
+     * закрывается, контекст `mgr` остаётся, и браузер уходит на страницу этого
+     * пользователя в менеджере. Прежнюю сессию менеджера на сайте (если он был
+     * вошедшим как он сам) не восстанавливаем.
+     */
+    public function stop()
+    {
+        $record = Impersonation::record();
+        $user = $this->modx->user;
+
+        if ($record === null || !Impersonation::active($this->modx) || (int)$user->get('id') !== $record['user']) {
+            abort(403, lang('auth.impersonate_inactive'));
+        }
+
+        SingleSession::endSiteSession($user);
+        Impersonation::forget();
+
+        $this->modx->logManagerAction('pbauth_impersonate_stop', $this->userClassKey, $record['user'], $record['manager']);
+
+        Dispatcher::fire(Dispatcher::IMPERSONATE_STOPPED, [
+            'user' => $user,
+            'manager' => $this->modx->getObject($this->userClassKey, $record['manager']),
+        ]);
+
+        return response()->success('', $this->stopRedirect($record['user']));
+    }
+
+    /**
+     * `redirects.impersonate_stop` (`{id}` — id пользователя) или страница
+     * пользователя в менеджере.
+     */
+    protected function stopRedirect(int $userId): string
+    {
+        $target = (string)Config::get('redirects.impersonate_stop', '');
+
+        if ($target === '') {
+            $target = rtrim((string)$this->modx->getOption('manager_url', null, MODX_MANAGER_URL), '/')
+                . '/?a=security/user/update&id={id}';
+        }
+
+        return str_replace('{id}', (string)$userId, $target);
+    }
 }

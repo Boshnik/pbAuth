@@ -18,6 +18,10 @@
    manager, another user signs in or `impersonate_ttl` (7200) runs out
  - impersonation banner on the site: chunk `impersonate.banner.tpl` (data
    `Impersonation::status()`), included by the bundled wrapper templates
+ - "Back to the manager": `POST /impersonate/stop` (`impersonateStop`) closes
+   the site session under the user and redirects to the user in the manager
+   (`redirects.impersonate_stop`); manager log `pbauth_impersonate_stop`,
+   event `Dispatcher::IMPERSONATE_STOPPED`
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

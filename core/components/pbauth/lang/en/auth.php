@@ -77,6 +77,7 @@ return [
     'impersonate_blocked' => 'User is blocked',
     'impersonate_banner' => 'You are signed in as :username (id :id)',
     'impersonate_stop' => 'Back to the manager',
+    'impersonate_inactive' => 'Not signed in as a user from the manager',
 
     // resend verification
     'resend_verification_title' => 'Resend confirmation link',

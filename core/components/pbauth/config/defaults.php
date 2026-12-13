@@ -148,6 +148,10 @@ return [
         'reset_password' => '/',
         'verify_email' => '/',
         'impersonate' => '/',
+        // «Вернуться в админку» с плашки. Пусто — страница пользователя в
+        // менеджере (`manager_url?a=security/user/update&id=…`); `{id}` в
+        // своём адресе заменяется на id пользователя.
+        'impersonate_stop' => '',
     ],
 
     // «Авторизоваться на сайте» из менеджера: кнопка в гриде пользователей и на
@@ -315,5 +319,6 @@ return [
         Dispatcher::SOCIAL_LINKED => [],
         Dispatcher::SOCIAL_UNLINKED => [],
         Dispatcher::AFTER_IMPERSONATE => [],
+        Dispatcher::IMPERSONATE_STOPPED => [],
     ],
 ];

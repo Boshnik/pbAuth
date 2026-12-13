@@ -8,3 +8,8 @@ use Boshnik\PbAuth\Support\Controllers;
 Route::get('/impersonate/{id}', Controllers::action('impersonate', 'impersonate'))
     ->where(['id' => '[0-9]+'])
     ->name('impersonate');
+
+// Возврат в админку с плашки на сайте. CSRF ставит PageBlocks; доступен только
+// в действующем режиме — это проверяет контроллер.
+Route::post('/impersonate/stop', Controllers::action('impersonate', 'stop'))
+    ->name('impersonateStop');
