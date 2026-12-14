@@ -310,4 +310,14 @@ return [
     'email_login_request_new' => 'Request a new email',
     'security_method_email_link' => 'link from an email',
     'security_method_email_link_two_factor' => 'link from an email and verification code',
+
+    // вход из письма: код
+    'field_email_code' => 'Code from the email',
+    'form_email_login_code_hint' => 'Follow the link from the email or enter the code here.',
+    'form_email_login_code_submit' => 'Sign in',
+    'email_login_code_invalid' => 'Wrong code.',
+    'email_login_code_too_many' => 'Too many wrong codes. Request a new email.',
+    'email_login_code_expired' => 'The code has expired or has already been used. Request a new email.',
+    'security_method_email_code' => 'code from an email',
+    'security_method_email_code_two_factor' => 'code from an email and verification code',
 ];

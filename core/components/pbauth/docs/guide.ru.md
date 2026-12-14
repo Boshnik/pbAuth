@@ -1464,14 +1464,29 @@ class MyDriver extends \Boshnik\PbAuth\Social\AbstractDriver
 Уже вошедший, открыв ссылку, просто уходит туда же, куда после входа, — запрос
 не тратится.
 
+### Код
+
+На странице «Проверьте почту» (`form.emailLoginCode.tpl`) — поле для кода из
+письма, отправка — POST `/login/email/code` (`emailLoginCode`). Код
+принимается **только в том браузере, где запрашивали вход**: запрос
+запоминает его сессия, поэтому, зная одну чужую почту, код не подобрать.
+После `email_login_attempts` неверных кодов (по умолчанию 5) запрос гасится
+целиком — вместе со ссылкой, — и нужно запросить новое письмо. Для незнакомой
+почты страница ведёт себя так же: те же ответы, тот же предел.
+
+```php
+'email_login_attempts' => 5, // неверных кодов на один запрос
+```
+
 ### Второй фактор и журнал
 
 Вход из письма доказывает доступ к почте, а не к телефону, и второй фактор не
 отменяет: после ссылки или кода идут те же проверки, что после пароля
 (блокировка, `OnBeforeWebLogin`, `allowed_ip`/`allowed_days`), а затем шаг
 кода, если он включён и устройство не доверенное. В журнал входов вход пишется
-способом «ссылка из письма» (`email_link`) или, если был шаг кода, «ссылка из
-письма и код подтверждения» (`email_link_two_factor`). «Запомнить меня» этот
+способом «ссылка из письма» (`email_link`) или «код из письма»
+(`email_code`), а если был шаг кода — «… и код подтверждения»
+(`email_link_two_factor`, `email_code_two_factor`). «Запомнить меня» этот
 вход не даёт: сессия живёт до закрытия браузера.
 
 ---
@@ -1654,6 +1669,7 @@ return [
     'email_login_ttl'      => 900,
     'email_login_limit'    => 3,
     'email_login_ip_limit' => 10,
+    'email_login_attempts' => 5,
 
     // Свои контроллеры вместо поставочных
     'controllers' => [],
@@ -1683,7 +1699,7 @@ return [
 | `/resend-verification` | `pageResendVerification` | `resendVerification` |
 | `/two-factor` | `pageTwoFactorChallenge` | `twoFactorChallenge` |
 | `/login/email` | `pageEmailLogin` | `emailLoginRequest` |
-| `/login/email/code` | `pageEmailLoginCode` | — |
+| `/login/email/code` | `pageEmailLoginCode` | `emailLoginCode` |
 | `/login/email/{token}` | `emailLoginLink` | `emailLoginConfirm` (кнопка шлётся на `/login/email/confirm`) |
 | `/profile/two-factor` | `pageTwoFactorSettings` | `twoFactorEnable` |
 | `/profile/two-factor/disable` | — | `twoFactorDisable` |

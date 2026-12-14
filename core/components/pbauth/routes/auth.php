@@ -26,6 +26,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/login/email', Controllers::action('email_login', 'showRequest'))->name('pageEmailLogin');
     Route::post('/login/email', Controllers::action('email_login', 'request'))->name('emailLoginRequest');
     Route::get('/login/email/code', Controllers::action('email_login', 'showCode'))->name('pageEmailLoginCode');
+    Route::post('/login/email/code', Controllers::action('email_login', 'code'))->name('emailLoginCode');
 });
 
 Route::middleware('auth')->group(function () {

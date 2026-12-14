@@ -101,6 +101,58 @@ class EmailLoginController extends LoginController
     }
 
     /**
+     * Код из письма. Принимается только в браузере, который запросил вход:
+     * id запроса берётся из сессии, так что, зная одну почту, код не
+     * подобрать. У пустышки (незнакомая почта) те же ответы и тот же предел,
+     * промахи считаются в сессии.
+     */
+    public function code(Request $request)
+    {
+        $this->guardEnabled();
+
+        $pending = $this->pending();
+        if (!$pending) {
+            return response()->error(lang('auth.email_login_code_expired'), [], 419);
+        }
+
+        $validated = $request->validate(Config::rules('email_login_code'));
+        $code = (string)$validated['code'];
+        $now = time();
+        $max = EmailLogin::attempts();
+
+        $row = null;
+        if ((int)$pending['id'] > 0) {
+            [$verdict, $row] = EmailLogin::useCode((int)$pending['id'], $code, $max, $now);
+        } else {
+            $verdict = EmailLogin::codeVerdict(EmailLogin::dummyRow($pending), $code, $now, $max);
+            $_SESSION[static::PENDING]['attempts'] = (int)($pending['attempts'] ?? 0) + 1;
+        }
+
+        if ($verdict === EmailLogin::INVALID) {
+            return response()->error('', [
+                'code' => lang('auth.email_login_code_invalid'),
+            ]);
+        }
+
+        unset($_SESSION[static::PENDING]);
+
+        if ($verdict === EmailLogin::TOO_MANY) {
+            return response()->error(lang('auth.email_login_code_too_many'), [], 429);
+        }
+
+        if ($verdict !== EmailLogin::LOGIN || $row === null) {
+            return response()->error(lang('auth.email_login_code_expired'), [], 419);
+        }
+
+        $result = $this->emailSignIn((int)$row['user_id'], LoginLog::METHOD_EMAIL_CODE, (string)($pending['redirect'] ?? ''));
+        if (isset($result['error'])) {
+            return response()->error($result['error']);
+        }
+
+        return response()->success('', $result['redirect']);
+    }
+
+    /**
      * Ссылка из письма. В браузере, который запрашивал вход, — вход сразу; в
      * любом другом — страница с кнопкой «Войти» (POST confirm()): один GET
      * в чужом браузере ничего не тратит, и почтовый сканер ссылок не сожжёт

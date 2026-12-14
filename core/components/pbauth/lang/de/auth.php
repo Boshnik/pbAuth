@@ -310,4 +310,14 @@ return [
     'email_login_request_new' => 'Neue E-Mail anfordern',
     'security_method_email_link' => 'Link aus einer E-Mail',
     'security_method_email_link_two_factor' => 'Link aus einer E-Mail und Bestätigungscode',
+
+    // вход из письма: код
+    'field_email_code' => 'Code aus der E-Mail',
+    'form_email_login_code_hint' => 'Öffnen Sie den Link aus der E-Mail oder geben Sie den Code hier ein.',
+    'form_email_login_code_submit' => 'Anmelden',
+    'email_login_code_invalid' => 'Falscher Code.',
+    'email_login_code_too_many' => 'Zu viele falsche Codes. Fordern Sie eine neue E-Mail an.',
+    'email_login_code_expired' => 'Der Code ist abgelaufen oder wurde bereits verwendet. Fordern Sie eine neue E-Mail an.',
+    'security_method_email_code' => 'Code aus einer E-Mail',
+    'security_method_email_code_two_factor' => 'Code aus einer E-Mail und Bestätigungscode',
 ];

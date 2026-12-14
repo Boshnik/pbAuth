@@ -55,6 +55,10 @@
    (`emailLoginConfirm`, `form.emailLoginLink.tpl`); two-factor still applies;
    sign-in methods `email_link`, `email_link_two_factor`; `beginTwoFactor()`
    takes the first-step method
+ - sign-in by the e-mail code on `/login/email/code` (`emailLoginCode`), only in
+   the browser that asked; `email_login_attempts` (5) wrong codes drop the
+   request together with the link; sign-in methods `email_code`,
+   `email_code_two_factor`
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

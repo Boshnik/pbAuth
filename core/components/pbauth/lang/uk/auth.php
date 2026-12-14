@@ -310,4 +310,14 @@ return [
     'email_login_request_new' => 'Запросити новий лист',
     'security_method_email_link' => 'посилання з листа',
     'security_method_email_link_two_factor' => 'посилання з листа і код підтвердження',
+
+    // вход из письма: код
+    'field_email_code' => 'Код з листа',
+    'form_email_login_code_hint' => 'Перейдіть за посиланням з листа або введіть код тут.',
+    'form_email_login_code_submit' => 'Увійти',
+    'email_login_code_invalid' => 'Невірний код.',
+    'email_login_code_too_many' => 'Забагато невірних кодів. Запросіть новий лист.',
+    'email_login_code_expired' => 'Код застарів або вже використаний. Запросіть новий лист.',
+    'security_method_email_code' => 'код з листа',
+    'security_method_email_code_two_factor' => 'код з листа і код підтвердження',
 ];

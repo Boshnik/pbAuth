@@ -310,4 +310,14 @@ return [
     'email_login_request_new' => 'Запросить новое письмо',
     'security_method_email_link' => 'ссылка из письма',
     'security_method_email_link_two_factor' => 'ссылка из письма и код подтверждения',
+
+    // вход из письма: код
+    'field_email_code' => 'Код из письма',
+    'form_email_login_code_hint' => 'Перейдите по ссылке из письма или введите код здесь.',
+    'form_email_login_code_submit' => 'Войти',
+    'email_login_code_invalid' => 'Неверный код.',
+    'email_login_code_too_many' => 'Слишком много неверных кодов. Запросите новое письмо.',
+    'email_login_code_expired' => 'Код устарел или уже использован. Запросите новое письмо.',
+    'security_method_email_code' => 'код из письма',
+    'security_method_email_code_two_factor' => 'код из письма и код подтверждения',
 ];

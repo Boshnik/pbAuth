@@ -48,6 +48,10 @@ class LoginLog
     public const METHOD_EMAIL_LINK = 'email_link';
     /** Вход из письма, завершённый кодом второго фактора. */
     public const METHOD_EMAIL_LINK_TWO_FACTOR = 'email_link_two_factor';
+    /** Вход из письма: кодом. */
+    public const METHOD_EMAIL_CODE = 'email_code';
+    /** Вход кодом из письма, завершённый кодом второго фактора. */
+    public const METHOD_EMAIL_CODE_TWO_FACTOR = 'email_code_two_factor';
 
     public const IP_LENGTH = 45;
     public const USER_AGENT_LENGTH = 255;
@@ -70,6 +74,7 @@ class LoginLog
     {
         $map = [
             static::METHOD_EMAIL_LINK => static::METHOD_EMAIL_LINK_TWO_FACTOR,
+            static::METHOD_EMAIL_CODE => static::METHOD_EMAIL_CODE_TWO_FACTOR,
         ];
 
         return $map[$first] ?? static::METHOD_TWO_FACTOR;
