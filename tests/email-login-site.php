@@ -173,7 +173,7 @@ foreach ($locales as $locale) {
         check("{$locale}: окно со старым компонентом - ссылки нет", !str_contains($modalOld, 'login/email') && !preg_match($bare, $modalOld));
         $GLOBALS['email_login_stub'] = ['enabled' => true, 'url' => '/login/email'];
         $modalOn = $fenom->fetch('auth/chunks/modals/form.login', ['modx' => $modx] + $base);
-        check("{$locale}: окно - ссылка с адресом возврата", str_contains($modalOn, 'href="/login/email?redirect=%2Fcargo%2F15"') && !preg_match($bare, $modalOn));
+        check("{$locale}: окно - ссылка, адрес возврата дописывает скрипт", str_contains($modalOn, 'href="/login/email" data-auth-redirect') && !preg_match($bare, $modalOn));
 
         $request = $fenom->fetch('auth/chunks/form.emailLogin', ['redirect' => '/x' . $payload, 'old_input' => ['email' => $payload]] + $base);
         check("{$locale}: запрос - форма, экранирование", str_contains($request, 'action="/emailLoginRequest"') && !str_contains($request, $raw) && substr_count($request, '&quot; autofocus') === 2 && !preg_match($bare, $request));
@@ -217,6 +217,9 @@ foreach (['form.emailLogin', 'form.emailLoginCode', 'form.emailLoginLink', 'emai
 }
 
 echo PHP_EOL, '--- Подключение ---', PHP_EOL;
+
+$mainJs = (string)file_get_contents(dirname($app) . '/themes/js/main.js');
+check('скрипт окна дописывает адрес возврата ссылке', str_contains($mainJs, "querySelectorAll('.social-auth a[href], a[data-auth-redirect]')"));
 
 $config = (string)file_get_contents($app . 'config/pbauth.php');
 check('на сайте возможность включена', str_contains($config, "'email_login_enabled' => true,"));
