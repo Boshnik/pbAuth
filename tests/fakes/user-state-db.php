@@ -4,9 +4,9 @@
  * таблицы в памяти и счёт запросов. Подключается тестом вместо Illuminate —
  * пакета в зависимостях тестов нет, и классы берут `DB::table()` отсюда.
  *
- * Понимает ровно то, что они пишут: `where` с `=`, `<` и `>`, `whereNotNull`,
- * `orderBy`, `limit`, `first`, `get`, `update`, `insert`, `insertOrIgnore`,
- * `delete`. `update` возвращает число изменённых строк, как MySQL: строка,
+ * Понимает ровно то, что они пишут: `where` с `=`, `<` и `>`, `whereNull`,
+ * `whereNotNull`, `orderBy`, `limit`, `first`, `get`, `update`, `increment`,
+ * `insert`, `insertGetId`, `insertOrIgnore`, `delete`. `update` возвращает число изменённых строк, как MySQL: строка,
  * где значения уже такие, не считается. `insert` нумерует строки сам, как
  * автоинкремент; `insertOrIgnore` — по `user_id`, как первичный ключ
  * `pba_user_state`. Таблица из `FakeDb::$missing` бросает исключение, как
@@ -82,6 +82,13 @@ namespace {
             return $this;
         }
 
+        public function whereNull(string $column): self
+        {
+            $this->wheres[] = [$column, 'null', null];
+
+            return $this;
+        }
+
         public function orderBy(string $column, string $direction = 'asc'): self
         {
             $this->orders[] = [$column, strtolower($direction) === 'desc' ? -1 : 1];
@@ -122,6 +129,28 @@ namespace {
             FakeDb::$tables[$this->table][$id] = ['id' => $id] + $values;
 
             return true;
+        }
+
+        public function insertGetId(array $values): int
+        {
+            $this->insert($values);
+
+            return (int)max(array_keys(FakeDb::$tables[$this->table]));
+        }
+
+        /**
+         * Как MySQL: число строк, которые условие нашло и увеличило.
+         */
+        public function increment(string $column, int $amount = 1): int
+        {
+            FakeDb::$queries['update']++;
+            $changed = 0;
+            foreach (array_keys($this->matching()) as $key) {
+                FakeDb::$tables[$this->table][$key][$column] = (int)(FakeDb::$tables[$this->table][$key][$column] ?? 0) + $amount;
+                $changed++;
+            }
+
+            return $changed;
         }
 
         public function first()
@@ -199,6 +228,8 @@ namespace {
                     $current = $row[$column] ?? null;
                     if ($operator === 'not null') {
                         $ok = $current !== null;
+                    } elseif ($operator === 'null') {
+                        $ok = $current === null;
                     } elseif ($operator === '<') {
                         $ok = $current < $value;
                     } elseif ($operator === '>') {
