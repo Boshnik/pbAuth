@@ -2,6 +2,7 @@
 
 namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
+use Boshnik\PbAuth\Support\EmailLogin;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
 use Boshnik\PbAuth\Support\SecurityNotice;
@@ -60,7 +61,9 @@ class SecurityController extends AuthController
     }
 
     /**
-     * Закрывает все сессии пользователя, кроме этой (Support\LogoutEverywhere).
+     * Закрывает все сессии пользователя, кроме этой (Support\LogoutEverywhere),
+     * забывает доверенные устройства и гасит запросы входа из письма: ссылка,
+     * ушедшая на почту до нажатия, тоже открыла бы новую сессию.
      */
     public function logoutEverywhere()
     {
@@ -71,6 +74,7 @@ class SecurityController extends AuthController
         $user = $this->modx->user;
         LogoutEverywhere::revoke((int)$user->get('id'));
         $this->dropTrustedDevices((int)$user->get('id'));
+        EmailLogin::forgetAll((int)$user->get('id'));
 
         $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::LOGOUT_EVERYWHERE);
         SecurityNotice::send($user, SecurityNotice::LOGOUT_EVERYWHERE);

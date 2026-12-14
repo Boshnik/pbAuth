@@ -40,6 +40,16 @@
    `two_factor_trust_limit` (10), `two_factor_trust_for_required`,
    `two_factor_trust_cookie`; e-mails `trusted_device_added`,
    `trusted_devices_forgotten` (`Support\TrustedDevices`)
+ - sign-in by e-mail, off by default (`email_login_enabled`): `/login/email`
+   (`pageEmailLogin`, `emailLoginRequest`, `EmailLoginController`,
+   `form.emailLogin.tpl`) sends a link and a six-digit code
+   (`email.emailLogin.tpl`) to an account that can sign in with a password;
+   `/login/email/code` (`pageEmailLoginCode`, `form.emailLoginCode.tpl`);
+   table `pba_email_logins` (migration, `Support\EmailLogin`); settings
+   `email_login_ttl` (900), `email_login_limit` (3), `email_login_ip_limit`
+   (10); link on the login form (`email_login_available`); requests are
+   dropped on a new request, password change/reset, "sign out on all devices"
+   and user removal
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

@@ -281,4 +281,23 @@ return [
     'security_text_trusted_device_added' => 'While signing in to your account, "don\'t ask for a code on this device" was ticked. Signing in from that device will not ask for a confirmation code.',
     'security_subject_trusted_devices_forgotten' => 'Trusted devices were forgotten',
     'security_text_trusted_devices_forgotten' => 'All trusted devices of your account were forgotten: each of them will ask for a confirmation code at the next sign-in.',
+
+    // вход из письма: запрос и письмо
+    'email_login_title' => 'Sign in with a link by email',
+    'email_login_link' => 'Sign in with a link by email',
+    'form_email_login_title' => 'Sign in without a password',
+    'form_email_login_subtitle' => 'Enter your account email and we will send you a sign-in link and code.',
+    'form_email_login_submit' => 'Send me an email',
+    'email_login_limit_error' => 'Too many requests. Please try again in an hour.',
+    'email_login_code_title' => 'Check your email',
+    'form_email_login_code_title' => 'Check your email',
+    'form_email_login_code_sent' => 'If :email is registered and confirmed, we have sent it an email with a sign-in link and code. They are valid for :minutes min.',
+    'email_login_resend_prompt' => 'No email? Check your spam folder or',
+    'email_login_resend_submit' => 'send it again',
+    'email_login_subject' => 'Sign in to the site',
+    'email_login_text' => 'To sign in, follow the link or enter the code on the sign-in page.',
+    'email_login_code_label' => 'Sign-in code',
+    'email_login_ttl' => 'The link and the code are valid for :minutes min and work only once.',
+    'email_login_ignore' => 'If you did not request this, do nothing: nobody can sign in to your account without the link or the code from this email.',
+    'email_login_button' => 'Sign in',
 ];

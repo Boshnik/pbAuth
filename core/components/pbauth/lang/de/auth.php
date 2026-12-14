@@ -281,4 +281,23 @@ return [
     'security_text_trusted_device_added' => 'Bei der Anmeldung in Ihrem Konto wurde „auf diesem Gerät keinen Code abfragen“ angekreuzt. Die Anmeldung von diesem Gerät erfolgt ohne Bestätigungscode.',
     'security_subject_trusted_devices_forgotten' => 'Vertrauenswürdige Geräte wurden vergessen',
     'security_text_trusted_devices_forgotten' => 'Alle vertrauenswürdigen Geräte Ihres Kontos wurden vergessen: Bei der nächsten Anmeldung fragt jedes von ihnen nach einem Bestätigungscode.',
+
+    // вход из письма: запрос и письмо
+    'email_login_title' => 'Anmeldung per Link aus einer E-Mail',
+    'email_login_link' => 'Per Link aus einer E-Mail anmelden',
+    'form_email_login_title' => 'Anmelden ohne Passwort',
+    'form_email_login_subtitle' => 'Geben Sie die E-Mail-Adresse Ihres Kontos ein – wir senden Ihnen einen Anmeldelink und einen Code.',
+    'form_email_login_submit' => 'E-Mail anfordern',
+    'email_login_limit_error' => 'Zu viele Anfragen. Bitte versuchen Sie es in einer Stunde erneut.',
+    'email_login_code_title' => 'Prüfen Sie Ihr Postfach',
+    'form_email_login_code_title' => 'Prüfen Sie Ihr Postfach',
+    'form_email_login_code_sent' => 'Wenn :email registriert und bestätigt ist, haben wir eine E-Mail mit Anmeldelink und Code dorthin gesendet. Beide sind :minutes Min. gültig.',
+    'email_login_resend_prompt' => 'Keine E-Mail erhalten? Prüfen Sie den Spam-Ordner oder',
+    'email_login_resend_submit' => 'senden Sie sie erneut',
+    'email_login_subject' => 'Anmeldung auf der Website',
+    'email_login_text' => 'Um sich anzumelden, öffnen Sie den Link oder geben Sie den Code auf der Anmeldeseite ein.',
+    'email_login_code_label' => 'Anmeldecode',
+    'email_login_ttl' => 'Link und Code sind :minutes Min. gültig und funktionieren nur einmal.',
+    'email_login_ignore' => 'Wenn Sie keine Anmeldung angefordert haben, tun Sie nichts: Ohne den Link oder den Code aus dieser E-Mail kann sich niemand in Ihr Konto einloggen.',
+    'email_login_button' => 'Anmelden',
 ];

@@ -21,6 +21,11 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/reset-password/{token}', Controllers::action('reset_password', 'show'))->name('pageResetPassword');
     Route::post('/reset-password', Controllers::action('reset_password', 'resetPassword'))->name('resetPassword');
+
+    // Вход из письма (`email_login_enabled`): выключен — контроллер отвечает 404.
+    Route::get('/login/email', Controllers::action('email_login', 'showRequest'))->name('pageEmailLogin');
+    Route::post('/login/email', Controllers::action('email_login', 'request'))->name('emailLoginRequest');
+    Route::get('/login/email/code', Controllers::action('email_login', 'showCode'))->name('pageEmailLoginCode');
 });
 
 Route::middleware('auth')->group(function () {

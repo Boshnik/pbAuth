@@ -8,6 +8,7 @@ use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
+use Boshnik\PbAuth\Support\EmailLogin;
 use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
@@ -74,6 +75,8 @@ class AuthController extends Controller
         // рисуется оно в шаблоне-обёртке любой страницы профиля.
         $data['two_factor_available'] = (bool)Config::get('two_factor_enabled', true);
         $data['security_available'] = $this->securityPageAvailable();
+        // Ссылка «Войти по ссылке из письма» на форме входа.
+        $data['email_login_available'] = EmailLogin::enabled();
 
         if (!empty($_SESSION[SingleSession::KICKED])) {
             $data['kicked_message'] = lang('auth.session_taken_over');
@@ -144,14 +147,15 @@ class AuthController extends Controller
     }
 
     /**
-     * Смена и сброс пароля забывают доверенные устройства пользователя и
-     * закрывают остальные его сессии (`logout_others_on_password_change`).
-     * Пароль уже сменён, поэтому сбой здесь — строка в лог, а не ошибка в
-     * ответ.
+     * Смена и сброс пароля забывают доверенные устройства пользователя, гасят
+     * его запросы входа из письма и закрывают остальные его сессии
+     * (`logout_others_on_password_change`). Пароль уже сменён, поэтому сбой
+     * здесь — строка в лог, а не ошибка в ответ.
      */
     protected function closeOtherSessions(int $userId): void
     {
         $this->dropTrustedDevices($userId);
+        EmailLogin::forgetAll($userId);
 
         if (!LogoutEverywhere::onPasswordChange()) {
             return;

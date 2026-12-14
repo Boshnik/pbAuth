@@ -9,7 +9,7 @@ use Boshnik\PbAuth\Models\PbaSocialAccount;
  *
  * Строки MODX (пользователь, профиль, группы) удаляет сам MODX, а свои таблицы
  * (`pba_social_accounts`, `pba_user_state`, `pba_login_log`,
- * `pba_trusted_devices`) он не знает. Оставшаяся привязка соцсети навсегда запирала бы вход этой
+ * `pba_trusted_devices`, `pba_email_logins`) он не знает. Оставшаяся привязка соцсети навсегда запирала бы вход этой
  * соцсетью: пара (провайдер, id) занята, а пользователя за ней нет.
  */
 class AccountCleanup
@@ -24,5 +24,6 @@ class AccountCleanup
         UserState::forget($userId);
         LoginLog::forget($userId);
         TrustedDevices::forgetAll($userId);
+        EmailLogin::forgetAll($userId);
     }
 }

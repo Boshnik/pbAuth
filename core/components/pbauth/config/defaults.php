@@ -27,6 +27,8 @@ return [
         'change_password' => 'form.changePassword',
         'resend_verification' => 'form.resendVerification',
         'two_factor_challenge' => 'form.twoFactorChallenge',
+        'email_login' => 'form.emailLogin',
+        'email_login_code' => 'form.emailLoginCode',
         'two_factor' => 'form.twoFactor',
         'security' => 'form.security',
         'social_email' => 'form.socialEmail',
@@ -61,6 +63,11 @@ return [
             'email' => 'required|email',
         ],
         'resend_verification' => [
+            'honeypot' => 'empty|exclude',
+            'email' => 'required|email',
+        ],
+        // Запрос входа из письма: тоже без exists.
+        'email_login' => [
             'honeypot' => 'empty|exclude',
             'email' => 'required|email',
         ],
@@ -241,6 +248,20 @@ return [
     'forgot_password_limit' => 3,
     'forgot_password_ip_limit' => 10,
 
+    // Вход из письма: человек вводит почту и получает письмо со ссылкой и
+    // шестизначным кодом, войти можно любым из двух. Письмо уходит только
+    // тому, кто может войти паролем (активен, не заблокирован, почта у одного
+    // аккаунта); ответ формы для любой почты одинаков. Второй фактор этот вход
+    // не отменяет. false — адреса `/login/email…` отвечают 404, ссылки на
+    // форме входа нет, таблица `pba_email_logins` не читается.
+    'email_login_enabled' => false,
+    // Сколько секунд живут ссылка и код. Запрос одноразовый: сработала ссылка
+    // — мёртв код, и наоборот; новый запрос гасит прежние.
+    'email_login_ttl' => 900,
+    // Писем на один адрес в час и запросов с одного IP в час.
+    'email_login_limit' => 3,
+    'email_login_ip_limit' => 10,
+
     // Попыток входа с одного IP — удачных и нет — за `login_ip_window` секунд.
     // Перебор паролей по разным аккаунтам блокировка MODX не видит: она
     // считает промахи на аккаунт.
@@ -330,6 +351,7 @@ return [
         'social' => \Boshnik\PbAuth\Http\Controllers\Auth\SocialController::class,
         'impersonate' => \Boshnik\PbAuth\Http\Controllers\Auth\ImpersonateController::class,
         'security' => \Boshnik\PbAuth\Http\Controllers\Auth\SecurityController::class,
+        'email_login' => \Boshnik\PbAuth\Http\Controllers\Auth\EmailLoginController::class,
     ],
 
     // Слушатели событий. Ключи — константы Dispatcher.

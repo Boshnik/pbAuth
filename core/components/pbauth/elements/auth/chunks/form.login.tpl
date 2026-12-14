@@ -42,6 +42,11 @@
         <span role="status">{lang 'auth.form_login_submit'}</span>
     </button>
 
+    {* Вход из письма: ссылка есть, только когда возможность включена. *}
+    {if $email_login_available}
+        <p class="text-center mt-3 mb-0"><a class="text-dark" href="{route 'pageEmailLogin'}">{lang 'auth.email_login_link'}</a></p>
+    {/if}
+
     <p class="text-center mt-3 mb-0">{lang 'auth.signup_prompt'} <a class="text-dark" href="{route 'pageRegister'}">{lang 'auth.sign_up'}</a></p>
     <p class="text-center mt-2 mb-0 small">{lang 'auth.resend_prompt'} <a class="text-dark" href="{route 'pageResendVerification'}">{lang 'auth.resend_link'}</a></p>
 
