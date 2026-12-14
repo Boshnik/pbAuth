@@ -187,14 +187,17 @@ class AuthController extends Controller
      * Удачный вход после того, как шаг кода пропустило доверенное устройство,
      * пишется способом «доверенное устройство», и устройству обновляется
      * время использования — здесь, а не в requiresTwoFactor(): там вход ещё
-     * может не состояться (неверный пароль).
+     * может не состояться (неверный пароль). Вход из письма свой способ
+     * сохраняет (LoginLog::isEmailMethod()).
      */
     protected function recordLogin($user, string $method, string $event = LoginLog::LOGIN): void
     {
         if ($event === LoginLog::LOGIN && $this->trustedDevice !== null) {
             TrustedDevices::touch((int)($this->trustedDevice['id'] ?? 0));
             $this->trustedDevice = null;
-            $method = LoginLog::METHOD_TRUSTED_DEVICE;
+            if (!LoginLog::isEmailMethod($method)) {
+                $method = LoginLog::METHOD_TRUSTED_DEVICE;
+            }
         }
 
         LoginLog::record((int)($user ? $user->get('id') : 0), $event, $method);
@@ -453,14 +456,17 @@ class AuthController extends Controller
      * ввода кода. В сессии остаются id, срок ожидания и атрибуты входа
      * (loginAttributes(): «запомнить меня» и контексты) — пароля там нет.
      * Без атрибутов (вход соцсетью) сессия после кода откроется как обычно.
+     * `$method` — способ первого шага для журнала (LoginLog::afterTwoFactor()),
+     * пусто — пароль и прочие, как прежде.
      */
-    protected function beginTwoFactor($user, string $redirect, ?array $attributes = null): string
+    protected function beginTwoFactor($user, string $redirect, ?array $attributes = null, string $method = ''): string
     {
         $_SESSION[TwoFactorController::PENDING] = [
             'id' => $user->get('id'),
             'expires' => time() + (int)Config::get('two_factor_challenge_ttl', 300),
             'redirect' => $redirect ?: $this->redirectTo('login'),
             'attributes' => $attributes,
+            'method' => $method,
         ];
 
         return route('pageTwoFactorChallenge');

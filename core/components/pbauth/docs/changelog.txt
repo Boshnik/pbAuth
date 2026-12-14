@@ -50,6 +50,11 @@
    (10); link on the login form (`email_login_available`); requests are
    dropped on a new request, password change/reset, "sign out on all devices"
    and user removal
+ - sign-in by the e-mail link `/login/email/{token}` (`emailLoginLink`): at once
+   in the browser that asked, otherwise by the "Sign in" button
+   (`emailLoginConfirm`, `form.emailLoginLink.tpl`); two-factor still applies;
+   sign-in methods `email_link`, `email_link_two_factor`; `beginTwoFactor()`
+   takes the first-step method
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

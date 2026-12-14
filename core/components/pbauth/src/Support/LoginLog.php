@@ -44,6 +44,10 @@ class LoginLog
     public const METHOD_SOCIAL = 'social:';
     /** Шаг кода пропущен: вход с доверенного устройства (Support\TrustedDevices). */
     public const METHOD_TRUSTED_DEVICE = 'trusted_device';
+    /** Вход из письма (Support\EmailLogin): ссылкой. */
+    public const METHOD_EMAIL_LINK = 'email_link';
+    /** Вход из письма, завершённый кодом второго фактора. */
+    public const METHOD_EMAIL_LINK_TWO_FACTOR = 'email_link_two_factor';
 
     public const IP_LENGTH = 45;
     public const USER_AGENT_LENGTH = 255;
@@ -55,6 +59,30 @@ class LoginLog
     public static function enabled(): bool
     {
         return (bool)Config::get('login_log_enabled', true);
+    }
+
+    /**
+     * Способ входа, завершённого шагом кода второго фактора. `$first` —
+     * чем человек прошёл первый шаг (запоминается в ожидании кода): у входа
+     * из письма свой способ, у пароля и прочих — `two_factor`, как прежде.
+     */
+    public static function afterTwoFactor(string $first): string
+    {
+        $map = [
+            static::METHOD_EMAIL_LINK => static::METHOD_EMAIL_LINK_TWO_FACTOR,
+        ];
+
+        return $map[$first] ?? static::METHOD_TWO_FACTOR;
+    }
+
+    /**
+     * Вход из письма — способ, который доверенное устройство не перекрывает
+     * (AuthController::recordLogin()): «ссылка из письма» говорит о входе
+     * больше, чем «доверенное устройство».
+     */
+    public static function isEmailMethod(string $method): bool
+    {
+        return str_starts_with($method, 'email_');
     }
 
     public static function days(): int

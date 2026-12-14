@@ -50,3 +50,8 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::get('/verify-email/{token}', Controllers::action('auth', 'verifyEmail'))->name('verifyEmail');
+
+// Ссылка из письма входа — вне `guest`: вошедшего контроллер сам уводит туда
+// же, куда после входа, не тратя запрос.
+Route::get('/login/email/{token}', Controllers::action('email_login', 'link'))->name('emailLoginLink');
+Route::post('/login/email/confirm', Controllers::action('email_login', 'confirm'))->name('emailLoginConfirm');

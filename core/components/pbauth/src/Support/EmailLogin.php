@@ -27,7 +27,7 @@ use Illuminate\Database\Capsule\Manager as DB;
  * Мимо моделей, через построитель запросов, по той же причине, что LoginLog:
  * BaseModel PageBlocks на каждой записи сбрасывает кэш ответов.
  *
- * Решения (pending()) — без MODX: их проверяет tests/email-login.php.
+ * Решения (pending(), linkVerdict()) — без MODX: их проверяет tests/email-login.php.
  */
 class EmailLogin
 {
@@ -39,6 +39,13 @@ class EmailLogin
     public const DEFAULT_ATTEMPTS = 5;
     public const PRUNE_LIMIT = 1000;
     public const CODE_LENGTH = 6;
+
+    /** Войти: ссылка или код годны. */
+    public const LOGIN = 'login';
+    /** Ссылка годна, но открыта не в том браузере: спросить кнопкой. */
+    public const CONFIRM = 'confirm';
+    /** Ссылки нет, она просрочена или использована. */
+    public const INVALID = 'invalid';
 
     /* ------------------------------------------------------------------ */
     /* Настройки                                                           */
@@ -106,9 +113,81 @@ class EmailLogin
         return $pending;
     }
 
+    /**
+     * Жива ли строка: есть, не использована и не истекла.
+     */
+    public static function usable(?array $row, int $now): bool
+    {
+        return $row !== null
+            && (int)($row['id'] ?? 0) > 0
+            && ($row['used_at'] ?? null) === null
+            && (int)($row['expires_at'] ?? 0) > $now;
+    }
+
+    /**
+     * Что делать со ссылкой. `$row` — строка по хешу токена или null,
+     * `$sessionId` — id запроса из сессии этого браузера (0 — нет).
+     *
+     * Неизвестная, просроченная и использованная ссылка — одно и то же
+     * INVALID: страница не говорит, существовала ли она. Свой браузер — вход
+     * сразу; чужой — страница с кнопкой: одного GET мало, иначе почтовый
+     * сканер ссылок сжигал бы одноразовый вход, не дойдя до человека.
+     */
+    public static function linkVerdict(?array $row, int $sessionId, int $now): string
+    {
+        if (!static::usable($row, $now)) {
+            return static::INVALID;
+        }
+
+        return $sessionId > 0 && $sessionId === (int)$row['id'] ? static::LOGIN : static::CONFIRM;
+    }
+
     /* ------------------------------------------------------------------ */
     /* Таблица                                                             */
     /* ------------------------------------------------------------------ */
+
+    /**
+     * Строка по токену ссылки — поиском по уникальному индексу хеша.
+     */
+    public static function find(string $token): ?array
+    {
+        if (!Token::wellFormed($token)) {
+            return null;
+        }
+
+        try {
+            $row = static::query()->where('token_hash', Token::hash($token))->first();
+
+            return $row ? (array)$row : null;
+        } catch (\Throwable $e) {
+            static::log('[pbAuth] Запрос входа из письма не прочитан: ' . $e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
+     * Тратит строку: true — этот вызов её и потратил. Условный UPDATE, так что
+     * из двух параллельных запросов с одним токеном вход получает один.
+     */
+    public static function consume(int $id, int $now): bool
+    {
+        if ($id <= 0) {
+            return false;
+        }
+
+        try {
+            return (int)static::query()
+                ->where('id', $id)
+                ->whereNull('used_at')
+                ->where('expires_at', '>', $now)
+                ->update(['used_at' => $now]) === 1;
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Запрос входа из письма {$id} не потрачен: " . $e->getMessage());
+
+            return false;
+        }
+    }
 
     /**
      * Новый запрос: чистка просроченных (не больше PRUNE_LIMIT за раз),

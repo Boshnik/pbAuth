@@ -1449,6 +1449,31 @@ class MyDriver extends \Boshnik\PbAuth\Social\AbstractDriver
 входа — тем же правилом, что после пароля (`redirects.login`); сайтовый
 контроллер меняет это методом `emailLoginRedirect($user, $back)`.
 
+### Ссылка
+
+`/login/email/{token}` (`emailLoginLink`). Открыта в том же браузере, где
+запрашивали вход, — человек входит сразу. В любом другом — страница с кнопкой
+«Войти» (`form.emailLoginLink.tpl`, POST `/login/email/confirm`,
+`emailLoginConfirm`): одного открытия ссылки там мало, иначе почтовые
+сканеры, которые проверяют ссылки в письмах, тратили бы одноразовый вход
+раньше человека. Так ссылка, открытая на телефоне, всё равно работает — нужно
+лишь нажать кнопку.
+
+Неизвестная, просроченная и уже использованная ссылка ведут на одну и ту же
+страницу «ссылка недействительна» со ссылкой «запросить новое письмо».
+Уже вошедший, открыв ссылку, просто уходит туда же, куда после входа, — запрос
+не тратится.
+
+### Второй фактор и журнал
+
+Вход из письма доказывает доступ к почте, а не к телефону, и второй фактор не
+отменяет: после ссылки или кода идут те же проверки, что после пароля
+(блокировка, `OnBeforeWebLogin`, `allowed_ip`/`allowed_days`), а затем шаг
+кода, если он включён и устройство не доверенное. В журнал входов вход пишется
+способом «ссылка из письма» (`email_link`) или, если был шаг кода, «ссылка из
+письма и код подтверждения» (`email_link_two_factor`). «Запомнить меня» этот
+вход не даёт: сессия живёт до закрытия браузера.
+
 ---
 
 ## Шаг 15. Если нужно поменять саму логику
@@ -1659,6 +1684,7 @@ return [
 | `/two-factor` | `pageTwoFactorChallenge` | `twoFactorChallenge` |
 | `/login/email` | `pageEmailLogin` | `emailLoginRequest` |
 | `/login/email/code` | `pageEmailLoginCode` | — |
+| `/login/email/{token}` | `emailLoginLink` | `emailLoginConfirm` (кнопка шлётся на `/login/email/confirm`) |
 | `/profile/two-factor` | `pageTwoFactorSettings` | `twoFactorEnable` |
 | `/profile/two-factor/disable` | — | `twoFactorDisable` |
 | `/profile/two-factor/backup-codes` | — | `twoFactorBackupCodes` |

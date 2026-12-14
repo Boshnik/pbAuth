@@ -300,4 +300,14 @@ return [
     'email_login_ttl' => 'Link und Code sind :minutes Min. gültig und funktionieren nur einmal.',
     'email_login_ignore' => 'Wenn Sie keine Anmeldung angefordert haben, tun Sie nichts: Ohne den Link oder den Code aus dieser E-Mail kann sich niemand in Ihr Konto einloggen.',
     'email_login_button' => 'Anmelden',
+
+    // вход из письма: ссылка
+    'email_login_link_title' => 'Anmeldung per Link',
+    'form_email_login_link_title' => 'Anmeldung in Ihr Konto',
+    'form_email_login_link_text' => 'Klicken Sie auf „Anmelden“, um sich in diesem Browser anzumelden.',
+    'form_email_login_link_submit' => 'Anmelden',
+    'email_login_link_invalid' => 'Der Link ist ungültig: Er ist abgelaufen oder wurde bereits verwendet. Fordern Sie eine neue E-Mail an.',
+    'email_login_request_new' => 'Neue E-Mail anfordern',
+    'security_method_email_link' => 'Link aus einer E-Mail',
+    'security_method_email_link_two_factor' => 'Link aus einer E-Mail und Bestätigungscode',
 ];

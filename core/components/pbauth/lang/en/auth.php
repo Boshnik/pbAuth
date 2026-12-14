@@ -300,4 +300,14 @@ return [
     'email_login_ttl' => 'The link and the code are valid for :minutes min and work only once.',
     'email_login_ignore' => 'If you did not request this, do nothing: nobody can sign in to your account without the link or the code from this email.',
     'email_login_button' => 'Sign in',
+
+    // вход из письма: ссылка
+    'email_login_link_title' => 'Sign in with a link',
+    'form_email_login_link_title' => 'Sign in to your account',
+    'form_email_login_link_text' => 'Press “Sign in” to sign in to the site in this browser.',
+    'form_email_login_link_submit' => 'Sign in',
+    'email_login_link_invalid' => 'The link is not valid: it has expired or has already been used. Request a new email.',
+    'email_login_request_new' => 'Request a new email',
+    'security_method_email_link' => 'link from an email',
+    'security_method_email_link_two_factor' => 'link from an email and verification code',
 ];

@@ -29,6 +29,7 @@ return [
         'two_factor_challenge' => 'form.twoFactorChallenge',
         'email_login' => 'form.emailLogin',
         'email_login_code' => 'form.emailLoginCode',
+        'email_login_link' => 'form.emailLoginLink',
         'two_factor' => 'form.twoFactor',
         'security' => 'form.security',
         'social_email' => 'form.socialEmail',
@@ -70,6 +71,10 @@ return [
         'email_login' => [
             'honeypot' => 'empty|exclude',
             'email' => 'required|email',
+        ],
+        // Кнопка «Войти» для ссылки, открытой в другом браузере.
+        'email_login_confirm' => [
+            'token' => 'required|string|max:64',
         ],
         'reset_password' => [
             'honeypot' => 'empty|exclude',

@@ -300,4 +300,14 @@ return [
     'email_login_ttl' => 'Посилання і код дійсні :minutes хв. і спрацьовують один раз.',
     'email_login_ignore' => 'Якщо ви не запитували вхід, нічого не робіть: без посилання або коду з цього листа в акаунт ніхто не увійде.',
     'email_login_button' => 'Увійти на сайт',
+
+    // вход из письма: ссылка
+    'email_login_link_title' => 'Вхід за посиланням',
+    'form_email_login_link_title' => 'Вхід до акаунта',
+    'form_email_login_link_text' => 'Натисніть «Увійти», щоб увійти на сайт у цьому браузері.',
+    'form_email_login_link_submit' => 'Увійти',
+    'email_login_link_invalid' => 'Посилання недійсне: воно застаріло або вже використане. Запросіть новий лист.',
+    'email_login_request_new' => 'Запросити новий лист',
+    'security_method_email_link' => 'посилання з листа',
+    'security_method_email_link_two_factor' => 'посилання з листа і код підтвердження',
 ];

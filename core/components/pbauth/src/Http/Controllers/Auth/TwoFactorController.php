@@ -95,7 +95,9 @@ class TwoFactorController extends AuthController
         $this->forget(static::PENDING);
         $this->authenticate($user, $attributes);
         $this->fireWebLogin($user, $attributes);
-        $this->recordLogin($user, LoginLog::METHOD_TWO_FACTOR);
+        // Способ первого шага доезжает сюда в ожидании: вход из письма пишется
+        // своим способом и после кода.
+        $this->recordLogin($user, LoginLog::afterTwoFactor((string)($pending['method'] ?? '')));
         $this->trustDevice($user, $request, $method);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'two_factor' => true]);
