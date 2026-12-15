@@ -20,9 +20,11 @@ require $src . 'SocialUser.php';
 require $src . 'AbstractDriver.php';
 require $src . 'Drivers/FacebookDriver.php';
 require $src . 'Drivers/GoogleDriver.php';
+require $src . 'Drivers/YandexDriver.php';
 
 use Boshnik\PbAuth\Social\Drivers\FacebookDriver;
 use Boshnik\PbAuth\Social\Drivers\GoogleDriver;
+use Boshnik\PbAuth\Social\Drivers\YandexDriver;
 
 $fail = 0;
 
@@ -80,6 +82,14 @@ check(
     (bool) preg_match("/'facebook'\s*=>\s*\[[^\]]*'trust_email'\s*=>\s*false/", $defaults),
     'нет trust_email => false у facebook'
 );
+
+echo PHP_EOL, '--- Яндекс: только ящики на доменах Яндекса ---', PHP_EOL;
+
+check('ящик на yandex.ru', YandexDriver::emailVerified('ivan@yandex.ru'));
+check('ящик на ya.ru, регистр не важен', YandexDriver::emailVerified('Ivan@YA.RU'));
+check('внешний адрес по умолчанию - не подтверждён', !YandexDriver::emailVerified('ivan@gmail.com'));
+check('похожий чужой домен - не подтверждён', !YandexDriver::emailVerified('ivan@yandex.ru.evil.com'));
+check('пусто - не подтверждён', !YandexDriver::emailVerified(''));
 
 echo PHP_EOL, $fail === 0 ? 'Все проверки прошли' : "Провалов: {$fail}", PHP_EOL;
 exit($fail === 0 ? 0 : 1);

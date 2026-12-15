@@ -58,16 +58,16 @@ $cases = [
     'неактивен, срок ровно сейчас' => [false, VerifyToken::remoteData($now), VerifyToken::VALID],
     'неактивен, срок вышел' => [false, VerifyToken::remoteData($now - 1), VerifyToken::EXPIRED],
     'срок массивом (так отдаёт xPDO)' => [false, ['verify_expires' => $now + 5], VerifyToken::VALID],
-    'старый токен: remote_data null' => [false, null, VerifyToken::VALID],
-    'старый токен: remote_data ""' => [false, '', VerifyToken::VALID],
-    'старый токен: remote_data []' => [false, [], VerifyToken::VALID],
+    'старый токен: remote_data null' => [false, null, VerifyToken::INVALID],
+    'старый токен: remote_data ""' => [false, '', VerifyToken::INVALID],
+    'старый токен: remote_data []' => [false, [], VerifyToken::INVALID],
     'активен - подтверждать нечего' => [true, $fresh, VerifyToken::INVALID],
     'активен, старый токен' => [true, null, VerifyToken::INVALID],
     'срок сброса пароля - не подтверждение' => [false, json_encode(['expires' => $now + 100]), VerifyToken::INVALID],
     'оба срока - не подтверждение' => [false, ['expires' => $now + 1, 'verify_expires' => $now + 1], VerifyToken::INVALID],
     'чужие данные без срока' => [false, ['foo' => 1], VerifyToken::INVALID],
     'verify_expires = 0' => [false, ['verify_expires' => 0], VerifyToken::INVALID],
-    'испорченный json' => [false, '{not json', VerifyToken::VALID],
+    'испорченный json' => [false, '{not json', VerifyToken::INVALID],
 ];
 
 foreach ($cases as $name => [$active, $data, $expected]) {
