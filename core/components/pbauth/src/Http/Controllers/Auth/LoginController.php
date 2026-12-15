@@ -8,6 +8,7 @@ use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
+use Boshnik\PbAuth\Support\PasswordLeak;
 use Boshnik\PbAuth\Support\SingleSession;
 
 class LoginController extends AuthController
@@ -65,6 +66,9 @@ class LoginController extends AuthController
         SingleSession::claim($user);
         LogoutEverywhere::stamp((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_PASSWORD);
+        // Пароль на руках только сейчас. Один раз на пароль, вход не держит
+        // дольше `password_leak_timeout` и ничем не меняет.
+        PasswordLeak::checkOnLogin($user, (string)$request->password);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user]);
 
@@ -214,6 +218,9 @@ class LoginController extends AuthController
 
             return $this->invalidCredentials();
         }
+
+        // Здесь, а не после кода: дальше пароля в запросе уже не будет.
+        PasswordLeak::checkOnLogin($user, (string)$request->password);
 
         return response()->success('', $this->beginTwoFactor($user, $this->loginRedirect($request), $attributes));
     }

@@ -7,6 +7,7 @@ use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\LoginLog;
+use Boshnik\PbAuth\Support\PasswordLeak;
 use Boshnik\PbAuth\Support\SecurityNotice;
 
 class ChangePasswordController extends AuthController
@@ -15,6 +16,8 @@ class ChangePasswordController extends AuthController
     {
         return $this->page('profile', 'change_password', [
             'title' => lang('auth.change_password_title'),
+            // Пароль этого входа нашёлся в утечках (Support\PasswordLeak).
+            'password_leaked' => PasswordLeak::flagged($this->modx->user),
         ]);
     }
 

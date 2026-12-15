@@ -323,4 +323,7 @@ return [
 
     // password breach check
     'password_leak_error' => 'This password appears in known data breaches. Please choose a different one.',
+    'password_leak_warning_title' => 'Your password appears in data breaches',
+    'password_leak_warning_text' => 'The password you signed in with has been found in public lists of leaked passwords, so others may try it. Change it to a new one that you do not use anywhere else.',
+    'password_leak_warning_link' => 'Change password',
 ];

@@ -168,14 +168,16 @@ class AuthController extends Controller
 
     /**
      * Смена и сброс пароля забывают доверенные устройства пользователя, гасят
-     * его запросы входа из письма и закрывают остальные его сессии
-     * (`logout_others_on_password_change`). Пароль уже сменён, поэтому сбой
-     * здесь — строка в лог, а не ошибка в ответ.
+     * его запросы входа из письма, снимают отметку «пароль из утечек» и
+     * закрывают остальные его сессии (`logout_others_on_password_change`).
+     * Пароль уже сменён, поэтому сбой здесь — строка в лог, а не ошибка в
+     * ответ.
      */
     protected function closeOtherSessions(int $userId): void
     {
         $this->dropTrustedDevices($userId);
         EmailLogin::forgetAll($userId);
+        PasswordLeak::forget($userId);
 
         if (!LogoutEverywhere::onPasswordChange()) {
             return;

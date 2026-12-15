@@ -64,6 +64,11 @@
    `password_leak_timeout`, `password_leak_endpoint`; `Support\PasswordLeak`,
    `passwordLeakError()`, key `password_leak_error`): only 5 characters of the
    SHA-1 leave the site, an unreachable service lets the password through
+ - the same check after a password sign-in, once per password
+   (`password_leak_check_on_login`, off by default): a fingerprint of the stored
+   hash in `pba_user_state` (migration), a warning block on the "Security" and
+   change-password pages (`$password_leaked`, keys `password_leak_warning_*`);
+   sign-in itself is not blocked
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`
@@ -225,6 +230,10 @@
    new keys `security_subject_logout_everywhere`,
    `security_text_logout_everywhere`, `security_event_logout_everywhere`,
    `security_logout_*`, `sessions_revoked`
+ - migration `add_password_leak_to_pba_user_state`; new keys
+   `password_leak_error`, `password_leak_warning_*`; `form.security.tpl` and
+   `form.changePassword.tpl` show `$password_leaked` — a site with its own
+   copies adds them by hand
 
 ## [1.1.1-pl] - 2026-10-14
 

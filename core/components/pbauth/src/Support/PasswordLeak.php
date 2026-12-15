@@ -18,7 +18,11 @@ namespace Boshnik\PbAuth\Support;
  * таймаут. Сбой — одна строка в лог MODX, без пароля, хеша и адреса запроса.
  *
  * Новый пароль (регистрация, сброс, смена) проверяет
- * AuthController::passwordLeakError().
+ * AuthController::passwordLeakError(). Уже заданный — при входе паролем
+ * (`password_leak_check_on_login`), один раз на пароль: в `pba_user_state`
+ * лежит отпечаток сохранённого хеша (fingerprint()) и результат. Отпечаток
+ * совпал — наружу не ходим; сменили пароль хоть менеджером — отпечаток
+ * разошёлся, и следующий вход проверит снова.
  *
  * Транспорт подменяется через `$transport` — так тесты не ходят в сеть.
  */
@@ -51,6 +55,14 @@ class PasswordLeak
     public static function enabled(): bool
     {
         return (bool)Config::get('password_leak_check', false);
+    }
+
+    /**
+     * Проверка при входе — только вместе с основной настройкой.
+     */
+    public static function onLoginEnabled(): bool
+    {
+        return static::enabled() && (bool)Config::get('password_leak_check_on_login', false);
     }
 
     /**
@@ -134,6 +146,16 @@ class PasswordLeak
         return $count !== null && $count >= max(1, $threshold);
     }
 
+    /**
+     * Отпечаток сохранённого пароля: sha256 от колонок `password` и `salt`
+     * пользователя MODX. Не пароль и не его SHA-1 — из него ничего не узнать,
+     * а сменился пароль — сменился и отпечаток.
+     */
+    public static function fingerprint(string $hash, string $salt = ''): string
+    {
+        return hash('sha256', $hash . "\0" . $salt);
+    }
+
     /* ------------------------------------------------------------------ */
     /* Запрос                                                              */
     /* ------------------------------------------------------------------ */
@@ -189,6 +211,88 @@ class PasswordLeak
     public static function rejects(string $password): bool
     {
         return static::enabled() && static::leaked(static::count($password), static::threshold());
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Проверка при входе                                                  */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * После того как пароль сверен: проверить его, если этот пароль ещё не
+     * проверяли. Сервис не ответил — ничего не пишем, следующий вход
+     * попробует снова. Сбой базы (миграция ещё не прошла) вход не ломает.
+     */
+    public static function checkOnLogin($user, string $password): void
+    {
+        if (!static::onLoginEnabled() || !$user || $password === '') {
+            return;
+        }
+
+        $userId = (int)$user->get('id');
+        if ($userId <= 0) {
+            return;
+        }
+
+        try {
+            $fingerprint = static::fingerprint((string)$user->get('password'), (string)$user->get('salt'));
+            if (UserState::passwordLeakFingerprint($userId) === $fingerprint) {
+                return;
+            }
+
+            $count = static::count($password);
+            if ($count === null) {
+                return;
+            }
+
+            UserState::savePasswordLeak($userId, $fingerprint, static::leaked($count, static::threshold()));
+        } catch (\Throwable $e) {
+            static::log('[pbAuth] Не записан результат проверки пароля по базе утечек у пользователя ' . $userId . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Показать ли предупреждение: при входе этот самый пароль нашёлся в
+     * утечках. Отпечаток сверяется с текущим хешем — пароль, сменённый мимо
+     * pbAuth, предупреждения не держит.
+     */
+    public static function flagged($user): bool
+    {
+        if (!static::onLoginEnabled() || !$user) {
+            return false;
+        }
+
+        $userId = (int)$user->get('id');
+        if ($userId <= 0) {
+            return false;
+        }
+
+        try {
+            $state = UserState::passwordLeak($userId);
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return $state['leaked']
+            && $state['fingerprint'] !== ''
+            && hash_equals($state['fingerprint'], static::fingerprint((string)$user->get('password'), (string)$user->get('salt')));
+    }
+
+    /**
+     * Пароль сменён или сброшен через pbAuth: отметка снимается.
+     */
+    public static function forget(int $userId): void
+    {
+        // Выключенная проверка отметку не показывает, а включённая заново
+        // сверит отпечаток: снимать нечего, базу не трогаем.
+        if (!static::onLoginEnabled()) {
+            return;
+        }
+
+        try {
+            UserState::clearPasswordLeak($userId);
+        } catch (\Throwable $e) {
+            static::log('[pbAuth] Не снята отметка проверки пароля по базе утечек у пользователя ' . $userId . ': ' . $e->getMessage());
+        }
     }
 
     /* ------------------------------------------------------------------ */

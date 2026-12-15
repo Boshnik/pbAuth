@@ -4,6 +4,16 @@
     <h3 class="text-center">{lang 'auth.form_change_password_title'}</h3>
     <p class="text-center px-5">{lang 'auth.form_change_password_subtitle'}</p>
 
+    {if $password_leaked}
+        {* Пароль этого входа нашёлся в утечках (Support\PasswordLeak): форма
+           смены — ниже, ссылка ведёт к ней. *}
+        <div class="alert alert-warning border-warning rounded-4 p-3 mb-3" role="alert">
+            <h5 class="alert-heading">{lang 'auth.password_leak_warning_title'}</h5>
+            <p class="mb-2">{lang 'auth.password_leak_warning_text'}</p>
+            <a class="alert-link" href="#password">{lang 'auth.password_leak_warning_link'}</a>
+        </div>
+    {/if}
+
     {if $success_message}
         <p class="form-message text-center text-success" pb-message>{$success_message|escape}</p>
     {elseif $error_message}

@@ -323,4 +323,7 @@ return [
 
     // Prüfung des Passworts auf Datenlecks
     'password_leak_error' => 'Dieses Passwort kommt in bekannten Datenlecks vor. Bitte wählen Sie ein anderes.',
+    'password_leak_warning_title' => 'Ihr Passwort kommt in Datenlecks vor',
+    'password_leak_warning_text' => 'Das Passwort, mit dem Sie sich angemeldet haben, steht in öffentlichen Listen geleakter Passwörter, und Fremde könnten es ausprobieren. Ändern Sie es in ein neues, das Sie nirgendwo sonst verwenden.',
+    'password_leak_warning_link' => 'Passwort ändern',
 ];

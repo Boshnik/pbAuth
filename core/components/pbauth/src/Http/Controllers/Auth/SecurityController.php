@@ -5,6 +5,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PbAuth\Support\EmailLogin;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
+use Boshnik\PbAuth\Support\PasswordLeak;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\TrustedDevices;
 use Boshnik\PbAuth\Support\UserAgent;
@@ -38,6 +39,8 @@ class SecurityController extends AuthController
             'trust_enabled' => $trustEnabled,
             'trusted_devices' => $devices,
             'trusted_count' => count($devices),
+            // Пароль этого входа нашёлся в утечках (Support\PasswordLeak).
+            'password_leaked' => PasswordLeak::flagged($this->modx->user),
         ]);
     }
 

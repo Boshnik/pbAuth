@@ -4,6 +4,15 @@
     <p class="form-message text-error text-danger" pb-message>{$error_message|escape}</p>
 {/if}
 
+{if $password_leaked}
+    {* Пароль этого входа нашёлся в утечках (Support\PasswordLeak). *}
+    <div class="alert alert-warning border-warning rounded-4 p-4 mb-4" role="alert">
+        <h5 class="alert-heading">{lang 'auth.password_leak_warning_title'}</h5>
+        <p>{lang 'auth.password_leak_warning_text'}</p>
+        <a class="btn btn-warning" href="{route 'pageChangePassword'}">{lang 'auth.password_leak_warning_link'}</a>
+    </div>
+{/if}
+
 {if $log_enabled}
     <div class="border rounded-4 p-4 mb-4">
         <h4>{lang 'auth.security_log_title'}</h4>

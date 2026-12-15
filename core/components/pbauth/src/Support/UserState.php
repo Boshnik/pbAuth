@@ -9,8 +9,8 @@ use Illuminate\Database\Capsule\Manager as DB;
  *
  * Здесь лежит служебное состояние pbAuth у пользователя: второй фактор,
  * закреплённая сессия, признак «вошёл только соцсетью», момент «выйти на
- * всех устройствах». Раньше всё это жило
- * в `modx_user_attributes.extended` под ключом `pbauth`, было видно в
+ * всех устройствах», отпечаток пароля, проверенного по базе утечек. Раньше
+ * всё это жило в `modx_user_attributes.extended` под ключом `pbauth`, было видно в
  * менеджере и откатывалось сохранением давно открытой формы пользователя.
  * Переносит миграция `10000000000001_create_pba_user_state_table`.
  *
@@ -293,6 +293,51 @@ class UserState
             'pending_email_token' => null,
             'pending_email_expires' => 0,
         ];
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Пароль из утечек                                                    */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Отпечаток пароля, проверенного при входе (Support\PasswordLeak), или
+     * пустая строка. Без строки и без колонки (миграция ещё не прошла) — пусто.
+     */
+    public static function passwordLeakFingerprint(int $userId): string
+    {
+        return (string)(static::row($userId)['password_leak_fingerprint'] ?? '');
+    }
+
+    /**
+     * Результат проверки: `fingerprint` (пусто — не проверяли) и `leaked`.
+     */
+    public static function passwordLeak(int $userId): array
+    {
+        $row = static::row($userId);
+
+        return [
+            'fingerprint' => (string)($row['password_leak_fingerprint'] ?? ''),
+            'leaked' => !empty($row['password_leaked']),
+        ];
+    }
+
+    public static function savePasswordLeak(int $userId, string $fingerprint, bool $leaked): void
+    {
+        static::update($userId, [
+            'password_leak_fingerprint' => $fingerprint !== '' ? $fingerprint : null,
+            'password_leaked' => $leaked ? 1 : 0,
+        ]);
+    }
+
+    /**
+     * Снять отметку: пароль сменён или сброшен. Строки нет — нечего снимать.
+     */
+    public static function clearPasswordLeak(int $userId): void
+    {
+        static::updateExisting($userId, [
+            'password_leak_fingerprint' => null,
+            'password_leaked' => 0,
+        ]);
     }
 
     /* ------------------------------------------------------------------ */
