@@ -1,6 +1,7 @@
 <?php
 /**
- * Подставной построитель запросов для `Support\UserState` и `Support\LoginLog`:
+ * Подставной построитель запросов для `Support\UserState`, `Support\LoginLog` и
+ * соседей (`TrustedDevices`, `EmailLogin`, `Passkeys`):
  * таблицы в памяти и счёт запросов. Подключается тестом вместо Illuminate —
  * пакета в зависимостях тестов нет, и классы берут `DB::table()` отсюда.
  *
@@ -202,6 +203,7 @@ namespace {
                 'sessions_valid_after' => 0,
                 'password_leak_fingerprint' => null,
                 'password_leaked' => 0,
+                'passkey_handle' => null,
             ], $values);
 
             return 1;
