@@ -42,6 +42,19 @@
         <span role="status">{lang 'auth.form_login_submit'}</span>
     </button>
 
+    {* Вход ключом доступа: кнопку показывает passkeys.js, если браузер
+       умеет ключи. Логин и пароль для него не нужны. *}
+    {if $passkeys_available?}
+        <button type="button" class="btn btn-outline-dark w-100 mt-3" data-passkey-login hidden
+                data-options="{route 'passkeyLoginOptions'}" data-submit="{route 'passkeyLogin'}"
+                data-msg-cancelled="{lang('auth.passkey_login_cancelled')|escape}"
+                data-msg-failed="{lang('auth.passkey_login_failed')|escape}">
+            <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display: none" aria-hidden="true"></span>
+            <span role="status">{lang 'auth.passkey_login_button'}</span>
+        </button>
+        <script src="{$passkeys_script|escape}" defer></script>
+    {/if}
+
     {* Вход из письма: ссылка есть, только когда возможность включена. *}
     {if $email_login_available}
         <p class="text-center mt-3 mb-0"><a class="text-dark" href="{route 'pageEmailLogin'}">{lang 'auth.email_login_link'}</a></p>

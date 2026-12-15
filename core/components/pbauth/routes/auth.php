@@ -27,6 +27,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/login/email', Controllers::action('email_login', 'request'))->name('emailLoginRequest');
     Route::get('/login/email/code', Controllers::action('email_login', 'showCode'))->name('pageEmailLoginCode');
     Route::post('/login/email/code', Controllers::action('email_login', 'code'))->name('emailLoginCode');
+
+    // Вход ключом доступа (`passkeys_enabled`): выключено — контроллер отвечает 404.
+    Route::post('/login/passkey/options', Controllers::action('passkey', 'loginOptions'))->name('passkeyLoginOptions');
+    Route::post('/login/passkey', Controllers::action('passkey', 'login'))->name('passkeyLogin');
 });
 
 Route::middleware('auth')->group(function () {

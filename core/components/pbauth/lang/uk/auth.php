@@ -365,4 +365,12 @@ return [
     'security_text_passkey_added' => 'До вашого акаунта додано ключ доступу «:name». Ним можна входити без пароля.',
     'security_subject_passkey_removed' => 'Видалено ключ доступу',
     'security_text_passkey_removed' => 'З вашого акаунта видалено ключ доступу «:name». Увійти ним більше не можна.',
+
+    // ключи доступа: вход
+    'passkey_login_button' => 'Увійти з ключем доступу',
+    'passkey_login_failed' => 'Не вдалося увійти з ключем доступу. Спробуйте ще раз або увійдіть паролем.',
+    'passkey_login_cancelled' => 'Вхід скасовано або час вийшов. Спробуйте ще раз.',
+    'passkey_login_expired' => 'Час на вхід вийшов. Спробуйте ще раз.',
+    'security_method_passkey' => 'ключ доступу',
+    'security_method_passkey_two_factor' => 'ключ доступу і код підтвердження',
 ];

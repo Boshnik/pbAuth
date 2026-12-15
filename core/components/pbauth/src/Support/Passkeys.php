@@ -57,6 +57,7 @@ class Passkeys
     public const PLACEHOLDER = 'pbauth.passkey_login';
     public const PLACEHOLDER_OPTIONS = 'pbauth.passkey_login_options';
     public const PLACEHOLDER_SUBMIT = 'pbauth.passkey_login_submit';
+    public const PLACEHOLDER_SCRIPT = 'pbauth.passkey_login_script';
 
     /* ------------------------------------------------------------------ */
     /* Настройки                                                           */
@@ -496,8 +497,8 @@ class Passkeys
     /* ------------------------------------------------------------------ */
 
     /**
-     * Признак «вход по ключу доступен» и адреса двух его запросов —
-     * плейсхолдерами MODX, на каждом запросе сайта (Events\OnHandleRequest).
+     * Признак «вход по ключу доступен», адреса двух его запросов и скрипта
+     * компонента — плейсхолдерами MODX, на каждом запросе сайта (Events\OnHandleRequest).
      *
      * Окно входа в шапке рисует любая страница, а не контроллер pbAuth, и
      * переменных страницы входа у него нет. Своя Fenom-функция для этого не
@@ -520,6 +521,7 @@ class Passkeys
         $modx->setPlaceholder(static::PLACEHOLDER, '1');
         $modx->setPlaceholder(static::PLACEHOLDER_OPTIONS, $base . 'login/passkey/options');
         $modx->setPlaceholder(static::PLACEHOLDER_SUBMIT, $base . 'login/passkey');
+        $modx->setPlaceholder(static::PLACEHOLDER_SCRIPT, $modx->getOption('assets_url', null, '/assets/') . 'components/pbauth/js/passkeys.js');
     }
 
     /* ------------------------------------------------------------------ */

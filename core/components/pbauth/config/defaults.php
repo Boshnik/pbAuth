@@ -123,6 +123,15 @@ return [
         'passkey_delete' => [
             'id' => 'required|integer',
         ],
+        // Ответ браузера на вход ключом, base64url. `userHandle` обязателен:
+        // ключ без логина обязан назвать своего пользователя.
+        'passkey_login' => [
+            'id' => 'required|string|max:1400',
+            'clientDataJSON' => 'required|string|max:8192',
+            'authenticatorData' => 'required|string|max:8192',
+            'signature' => 'required|string|max:2048',
+            'userHandle' => 'required|string|max:128',
+        ],
         'profile' => [
             // Запрет ровно на пять знаков разметки, а не белый список.
             // Регистрация выше строже - там `alpha_dash:ascii`, - но правило

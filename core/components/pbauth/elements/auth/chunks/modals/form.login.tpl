@@ -38,6 +38,23 @@
         <span role="status">{lang 'auth.form_login_submit'}</span>
     </button>
 
+    {* Вход ключом доступа. Окно рисует любая страница, а не контроллер
+       pbAuth, поэтому признак и адреса - плейсхолдеры, которые ставит
+       pbAuth на каждом запросе (Support\Passkeys::publishPlaceholders()):
+       со старым pbAuth их нет, и кнопки нет. Показывает её passkeys.js,
+       если браузер умеет ключи. *}
+    {if $modx->getPlaceholder('pbauth.passkey_login')}
+        <button type="button" class="btn btn-outline-dark w-100 mt-3" data-passkey-login hidden
+                data-options="{$modx->getPlaceholder('pbauth.passkey_login_options')|escape}"
+                data-submit="{$modx->getPlaceholder('pbauth.passkey_login_submit')|escape}"
+                data-msg-cancelled="{lang('auth.passkey_login_cancelled')|escape}"
+                data-msg-failed="{lang('auth.passkey_login_failed')|escape}">
+            <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>
+            <span role="status">{lang 'auth.passkey_login_button'}</span>
+        </button>
+        <script src="{$modx->getPlaceholder('pbauth.passkey_login_script')|escape}" defer></script>
+    {/if}
+
     <p class="text-center mt-3 mb-0 d-flex align-items-center justify-content-center gap-2">
         <span>{lang 'auth.signup_prompt'}</span>
         <button type="button" class="text-dark btn btn-link p-0" data-bs-target="#authRegister" data-bs-toggle="modal">{lang 'auth.sign_up'}</button>

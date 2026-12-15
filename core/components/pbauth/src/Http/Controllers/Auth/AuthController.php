@@ -80,6 +80,12 @@ class AuthController extends Controller
         $data['security_available'] = $this->securityPageAvailable();
         // Ссылка «Войти по ссылке из письма» на форме входа.
         $data['email_login_available'] = EmailLogin::enabled();
+        // Кнопка «Войти с ключом доступа» на форме входа и раздел ключей на
+        // «Безопасности»; скрипт у них общий.
+        $data['passkeys_available'] = Passkeys::enabled();
+        if ($data['passkeys_available']) {
+            $data['passkeys_script'] = $this->modx->getOption('assets_url', null, '/assets/') . 'components/pbauth/js/passkeys.js';
+        }
 
         if (!empty($_SESSION[SingleSession::KICKED])) {
             $data['kicked_message'] = lang('auth.session_taken_over');
@@ -211,15 +217,16 @@ class AuthController extends Controller
      * Удачный вход после того, как шаг кода пропустило доверенное устройство,
      * пишется способом «доверенное устройство», и устройству обновляется
      * время использования — здесь, а не в requiresTwoFactor(): там вход ещё
-     * может не состояться (неверный пароль). Вход из письма свой способ
-     * сохраняет (LoginLog::isEmailMethod()).
+     * может не состояться (неверный пароль). Вход из письма и ключом
+     * доступа свой способ сохраняют (LoginLog::isEmailMethod(),
+     * LoginLog::isPasskeyMethod()).
      */
     protected function recordLogin($user, string $method, string $event = LoginLog::LOGIN): void
     {
         if ($event === LoginLog::LOGIN && $this->trustedDevice !== null) {
             TrustedDevices::touch((int)($this->trustedDevice['id'] ?? 0));
             $this->trustedDevice = null;
-            if (!LoginLog::isEmailMethod($method)) {
+            if (!LoginLog::isEmailMethod($method) && !LoginLog::isPasskeyMethod($method)) {
                 $method = LoginLog::METHOD_TRUSTED_DEVICE;
             }
         }

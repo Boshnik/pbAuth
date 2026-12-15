@@ -81,7 +81,6 @@ class SecurityController extends AuthController
             'passkeys_password' => !SocialAccounts::isPasswordless($user),
             'passkeys_code' => (bool)Config::get('two_factor_enabled', true) && TwoFactor::isEnabled($user),
             'passkeys_fresh_minutes' => (int)ceil(Passkeys::freshLogin() / 60),
-            'passkeys_script' => $this->modx->getOption('assets_url', null, '/assets/') . 'components/pbauth/js/passkeys.js',
         ];
     }
 

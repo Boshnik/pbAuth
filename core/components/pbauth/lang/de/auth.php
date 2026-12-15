@@ -365,4 +365,12 @@ return [
     'security_text_passkey_added' => 'Ihrem Konto wurde der Passkey „:name“ hinzugefügt. Damit ist eine Anmeldung ohne Passwort möglich.',
     'security_subject_passkey_removed' => 'Ein Passkey wurde gelöscht',
     'security_text_passkey_removed' => 'Aus Ihrem Konto wurde der Passkey „:name“ gelöscht. Damit ist keine Anmeldung mehr möglich.',
+
+    // ключи доступа: вход
+    'passkey_login_button' => 'Mit Passkey anmelden',
+    'passkey_login_failed' => 'Anmeldung mit Passkey fehlgeschlagen. Bitte versuchen Sie es erneut oder melden Sie sich mit Ihrem Passwort an.',
+    'passkey_login_cancelled' => 'Anmeldung abgebrochen oder Zeit abgelaufen. Bitte versuchen Sie es erneut.',
+    'passkey_login_expired' => 'Die Zeit für die Anmeldung ist abgelaufen. Bitte versuchen Sie es erneut.',
+    'security_method_passkey' => 'Passkey',
+    'security_method_passkey_two_factor' => 'Passkey und Bestätigungscode',
 ];

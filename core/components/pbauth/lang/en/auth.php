@@ -365,4 +365,12 @@ return [
     'security_text_passkey_added' => 'The passkey ":name" was added to your account. It can be used to sign in without a password.',
     'security_subject_passkey_removed' => 'A passkey was deleted',
     'security_text_passkey_removed' => 'The passkey ":name" was deleted from your account. It can no longer be used to sign in.',
+
+    // ключи доступа: вход
+    'passkey_login_button' => 'Sign in with a passkey',
+    'passkey_login_failed' => 'Could not sign in with a passkey. Please try again or sign in with your password.',
+    'passkey_login_cancelled' => 'Sign-in cancelled or timed out. Please try again.',
+    'passkey_login_expired' => 'Time to sign in ran out. Please try again.',
+    'security_method_passkey' => 'passkey',
+    'security_method_passkey_two_factor' => 'passkey and confirmation code',
 ];

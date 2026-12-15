@@ -4,6 +4,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PageBlocks\Support\RateLimiter;
+use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Impersonation;
@@ -18,7 +19,10 @@ use Boshnik\PbAuth\Support\WebAuthn;
 use Boshnik\PbAuth\Support\WebAuthnException;
 
 /**
- * Ключи доступа (Support\Passkeys): добавление и удаление в профиле.
+ * Ключи доступа (Support\Passkeys): добавление и удаление в профиле и вход.
+ *
+ * Наследует LoginController ради того же пути, что после пароля: блокировка,
+ * проверки Support\WebLogin, сессия и события — см. passkeySignIn().
  *
  * Добавление — два запроса. Первый (`registerOptions`) подтверждает, что за
  * клавиатурой владелец, и выдаёт параметры для `navigator.credentials.create()`
@@ -167,6 +171,209 @@ class PasskeyController extends LoginController
         SecurityNotice::send($user, SecurityNotice::PASSKEY_REMOVED, ['name' => (string)($removed['name'] ?? '')]);
 
         return response()->success(lang('auth.passkeys_deleted'), route('pageSecurity'));
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Вход                                                                */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Параметры для `navigator.credentials.get()`: challenge без
+     * `allowCredentials` — браузер сам предложит ключи этого сайта.
+     */
+    public function loginOptions(Request $request)
+    {
+        $this->guardEnabled();
+
+        if ($this->loginThrottled($request)) {
+            return response()->error(lang('auth.login_rate_limited'), [], 429);
+        }
+
+        $rpId = $this->rpId($request);
+
+        return response()
+            ->append(['publicKey' => Passkeys::requestOptions(Passkeys::issueChallenge(Passkeys::LOGIN, 0, $rpId), $rpId)])
+            ->success();
+    }
+
+    /**
+     * Ответ браузера: ключ ищется по идентификатору, сверяются rpId ключа,
+     * `userHandle`, подпись, флаги и счётчик. Любой отказ — один общий
+     * текст: по ответу не должно быть видно, есть ли такой ключ.
+     */
+    public function login(Request $request)
+    {
+        $this->guardEnabled();
+
+        if ($this->loginThrottled($request)) {
+            return response()->error(lang('auth.login_rate_limited'), [], 429);
+        }
+
+        $rpId = $this->rpId($request);
+        $challenge = Passkeys::takeChallenge(Passkeys::LOGIN, 0, $rpId);
+
+        $validated = $request->validate(Config::rules('passkey_login'));
+
+        if ($challenge === null) {
+            return response()->error(lang('auth.passkey_login_expired'), [], 419);
+        }
+
+        $row = $this->verifiedPasskey($validated, $challenge, $rpId, $request);
+        if ($row === null) {
+            return response()->error(lang('auth.passkey_login_failed'));
+        }
+
+        $result = $this->passkeySignIn((int)$row['user_id'], $this->requestedBack($request));
+        if (isset($result['error'])) {
+            return response()->error($result['error']);
+        }
+
+        return response()->success('', $result['redirect']);
+    }
+
+    /**
+     * Строка ключа, если ответ браузера подписан им, иначе null. Удачная
+     * проверка обновляет счётчик и время использования. Отказ по ключу,
+     * который нашёлся, — строка в лог: откат счётчика значит, что ключ,
+     * возможно, скопирован, а чужой `userHandle` — подделку ответа.
+     */
+    protected function verifiedPasskey(array $input, string $challenge, string $rpId, Request $request): ?array
+    {
+        $credentialId = WebAuthn::base64urlDecode($input['id'] ?? null);
+        $clientData = WebAuthn::base64urlDecode($input['clientDataJSON'] ?? null);
+        $authenticatorData = WebAuthn::base64urlDecode($input['authenticatorData'] ?? null);
+        $signature = WebAuthn::base64urlDecode($input['signature'] ?? null);
+        $userHandle = WebAuthn::base64urlDecode($input['userHandle'] ?? null);
+
+        if ($credentialId === null || $clientData === null || $authenticatorData === null || $signature === null || $userHandle === null
+            || $credentialId === '' || strlen($credentialId) > WebAuthn::MAX_CREDENTIAL_ID
+        ) {
+            return null;
+        }
+
+        $row = Passkeys::find($credentialId);
+        if ($row === null) {
+            return null;
+        }
+
+        try {
+            if ((string)$row['rp_id'] !== $rpId) {
+                throw new WebAuthnException(WebAuthnException::RP_ID, "ключ заведён под rpId {$row['rp_id']}");
+            }
+
+            $handle = Passkeys::userHandle((int)$row['user_id']);
+            if ($handle === '' || $userHandle === '' || !hash_equals($handle, $userHandle)) {
+                throw new WebAuthnException(WebAuthnException::KEY, 'userHandle не владельца ключа');
+            }
+
+            $verified = WebAuthn::verifyAssertion(
+                $clientData,
+                $authenticatorData,
+                $signature,
+                $challenge,
+                $rpId,
+                $this->origins($request),
+                (string)$row['public_key'],
+                (int)$row['alg'],
+                (int)$row['sign_count']
+            );
+        } catch (WebAuthnException $e) {
+            $this->modx->log(\modX::LOG_LEVEL_ERROR, "[pbAuth] Вход ключом доступа {$row['id']} пользователя {$row['user_id']} отклонён ({$e->reason()}): {$e->getMessage()}");
+
+            return null;
+        }
+
+        Passkeys::touch((int)$row['id'], $verified['sign_count'], $verified['backed_up']);
+
+        return $row;
+    }
+
+    /**
+     * Вход после проверенного ключа — тем же путём, что вход из письма
+     * (EmailLoginController::emailSignIn()): `OnBeforeWebLogin`, блокировка
+     * и активность, `allowed_ip` и `allowed_days`, затем сессия, события и
+     * журнал.
+     *
+     * Кода второго фактора вход по ключу не спрашивает: ключ требует
+     * проверки человека на устройстве (биометрия или PIN), то есть уже
+     * сочетает «что есть» и «кто ты». `passkey_two_factor` возвращает шаг
+     * кода тем, у кого фактор включён. Проверки пароля по утечкам здесь нет
+     * — пароля нет.
+     *
+     * Ключ доказал владельца, поэтому неподтверждённой почте отвечаем прямо,
+     * а не общим отказом. «Запомнить меня» этот вход не даёт.
+     */
+    protected function passkeySignIn(int $userId, string $back): array
+    {
+        $this->modx->lexicon->load('core:login');
+
+        $user = $userId > 0 ? $this->modx->getObject($this->userClassKey, $userId) : null;
+        if (!$user) {
+            return ['error' => lang('auth.passkey_login_failed')];
+        }
+
+        $attributes = $this->loginAttributes(false);
+
+        $denial = $this->beforeWebLogin((string)$user->get('username'), '', $attributes);
+        if ($denial !== null) {
+            return ['error' => $denial];
+        }
+
+        if ($error = $this->checkIsBlocked($user)) {
+            if ((string)$error === (string)$this->modx->lexicon('login_user_inactive')) {
+                return ['error' => lang('auth.login_inactive', ['resend' => route('pageResendVerification')])];
+            }
+
+            return ['error' => (string)$error];
+        }
+
+        if ($error = $this->userSettingsDenial($user, SecurityNotice::clientIp())) {
+            return ['error' => $error];
+        }
+
+        $redirect = $this->passkeyRedirect($user, $back);
+
+        if (Passkeys::twoFactor() && $this->requiresTwoFactor($user)) {
+            return ['redirect' => $this->beginTwoFactor($user, $redirect, $attributes, LoginLog::METHOD_PASSKEY)];
+        }
+
+        $this->authenticate($user, $attributes);
+        $this->fireWebLogin($user, $attributes);
+        $this->recordLogin($user, LoginLog::METHOD_PASSKEY);
+
+        Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'passkey' => true]);
+
+        return ['redirect' => $redirect ?: $this->redirectTo('login')];
+    }
+
+    /**
+     * Куда после входа: адрес возврата (уже проверенный SafeRedirect), иначе
+     * пусто — тогда `redirects.login`, как после пароля. Сайт со своим
+     * правилом посадки переопределяет этот метод.
+     */
+    protected function passkeyRedirect($user, string $back): string
+    {
+        return $this->safeRedirect($back);
+    }
+
+    protected function requestedBack(Request $request): string
+    {
+        $param = Config::get('login_redirect_param');
+
+        return empty($param) ? '' : $this->safeRedirect($request->input($param, ''));
+    }
+
+    /**
+     * Тот же предел попыток с адреса, что у входа паролем, но свой счётчик:
+     * два запроса на один вход съедали бы предел вдвое быстрее.
+     */
+    protected function loginThrottled(Request $request): bool
+    {
+        return $this->throttled(
+            'pbauth_passkey_ip:' . $request->ip(),
+            (int)Config::get('login_ip_limit', 20) * 2,
+            (int)Config::get('login_ip_window', 300)
+        );
     }
 
     /* ------------------------------------------------------------------ */

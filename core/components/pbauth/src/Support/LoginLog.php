@@ -8,7 +8,7 @@ use Illuminate\Database\Capsule\Manager as DB;
  * Единственное место, которое читает и пишет журнал входов `pba_login_log`.
  *
  * Пишется только то, что касается существующего пользователя: удачный вход
- * любым путём, неверный пароль, неверный код второго фактора, вход менеджера
+ * любым путём (и ключом доступа), неверный пароль, неверный код второго фактора, вход менеджера
  * под пользователем, смена пароля, «выйти на всех устройствах», устройство
  * добавлено в доверенные и доверенные забыты, ключ доступа добавлен и
  * удалён. Попытки с
@@ -55,6 +55,10 @@ class LoginLog
     public const METHOD_EMAIL_CODE = 'email_code';
     /** Вход кодом из письма, завершённый кодом второго фактора. */
     public const METHOD_EMAIL_CODE_TWO_FACTOR = 'email_code_two_factor';
+    /** Вход ключом доступа (Support\Passkeys). */
+    public const METHOD_PASSKEY = 'passkey';
+    /** Вход ключом доступа, завершённый кодом второго фактора (`passkey_two_factor`). */
+    public const METHOD_PASSKEY_TWO_FACTOR = 'passkey_two_factor';
 
     public const IP_LENGTH = 45;
     public const USER_AGENT_LENGTH = 255;
@@ -78,6 +82,7 @@ class LoginLog
         $map = [
             static::METHOD_EMAIL_LINK => static::METHOD_EMAIL_LINK_TWO_FACTOR,
             static::METHOD_EMAIL_CODE => static::METHOD_EMAIL_CODE_TWO_FACTOR,
+            static::METHOD_PASSKEY => static::METHOD_PASSKEY_TWO_FACTOR,
         ];
 
         return $map[$first] ?? static::METHOD_TWO_FACTOR;
@@ -91,6 +96,15 @@ class LoginLog
     public static function isEmailMethod(string $method): bool
     {
         return str_starts_with($method, 'email_');
+    }
+
+    /**
+     * То же для ключа доступа: «ключ доступа» доверенное устройство тоже не
+     * перекрывает (шаг кода после ключа бывает при `passkey_two_factor`).
+     */
+    public static function isPasskeyMethod(string $method): bool
+    {
+        return $method === static::METHOD_PASSKEY || $method === static::METHOD_PASSKEY_TWO_FACTOR;
     }
 
     public static function days(): int
