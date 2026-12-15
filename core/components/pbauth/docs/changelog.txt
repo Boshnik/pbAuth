@@ -69,6 +69,21 @@
    hash in `pba_user_state` (migration), a warning block on the "Security" and
    change-password pages (`$password_leaked`, keys `password_leak_warning_*`);
    sign-in itself is not blocked
+ - passkeys (WebAuthn), off by default (`passkeys_enabled`): ES256 and RS256
+   keys, attestation `none`, user verification required; table `pba_passkeys`
+   and `pba_user_state.passkey_handle` (migration, `Support\Passkeys`,
+   `Support\WebAuthn`, `Support\Cbor`, `Support\CoseKey`); settings
+   `passkey_limit` (10), `passkey_rp_id`, `passkey_rp_name`, `passkey_origins`,
+   `passkey_timeout` (300), `passkey_fresh_login` (600), `passkey_two_factor`
+ - passkeys on the "Security" page: list, add (`passkeyRegisterOptions`,
+   `passkeyRegister`) after the password or the two-factor code, or within
+   `passkey_fresh_login` of a sign-in for an account with neither; remove
+   (`passkeyDelete`); e-mails `passkey_added`, `passkey_removed`; script
+   `assets/components/pbauth/js/passkeys.js`
+ - sign-in with a passkey (`passkeyLoginOptions`, `passkeyLogin`): button on the
+   login form (`passkeys_available`) and in the modal (placeholders
+   `pbauth.passkey_login*`); no two-factor code unless `passkey_two_factor`;
+   sign-in methods `passkey`, `passkey_two_factor`
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`
@@ -234,6 +249,10 @@
    `password_leak_error`, `password_leak_warning_*`; `form.security.tpl` and
    `form.changePassword.tpl` show `$password_leaked` — a site with its own
    copies adds them by hand
+ - migration `create_pba_passkeys_table`; new keys `passkeys_*`,
+   `passkey_login_*`, `security_*_passkey_*`, `security_method_passkey*`;
+   `form.security.tpl`, `form.login.tpl` and `modals/form.login.tpl` got the
+   passkey blocks — a site with its own copies adds them by hand
 
 ## [1.1.1-pl] - 2026-10-14
 
