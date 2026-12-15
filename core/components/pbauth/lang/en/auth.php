@@ -320,4 +320,7 @@ return [
     'email_login_code_expired' => 'The code has expired or has already been used. Request a new email.',
     'security_method_email_code' => 'code from an email',
     'security_method_email_code_two_factor' => 'code from an email and verification code',
+
+    // password breach check
+    'password_leak_error' => 'This password appears in known data breaches. Please choose a different one.',
 ];

@@ -22,11 +22,19 @@ class ChangePasswordController extends AuthController
     {
         $request->validate(Config::rules('change_password'));
 
+        // Текущий пароль сверяется до проверки нового по базе утечек: наружу
+        // ходим, только когда всё остальное в форме верно.
+        if (!$this->modx->user->passwordMatches((string)$request->old_password)) {
+            return $this->oldPasswordError();
+        }
+
+        if ($leaked = $this->passwordLeakError((string)$request->password)) {
+            return $leaked;
+        }
+
         $changed = $this->modx->user->changePassword($request->password, $request->old_password);
         if (!$changed) {
-            return response()->error('', [
-                'old_password' => lang('auth.old_password_error'),
-            ]);
+            return $this->oldPasswordError();
         }
 
         // Пароль задан осознанно — значит пользователь больше не заперт в
@@ -39,5 +47,12 @@ class ChangePasswordController extends AuthController
         $this->recordLogin($this->modx->user, LoginLog::METHOD_PROFILE, LoginLog::PASSWORD_CHANGED);
 
         return response()->success(lang('auth.change_password_success'));
+    }
+
+    protected function oldPasswordError()
+    {
+        return response()->error('', [
+            'old_password' => lang('auth.old_password_error'),
+        ]);
     }
 }

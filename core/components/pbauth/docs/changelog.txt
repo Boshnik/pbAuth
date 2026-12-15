@@ -59,6 +59,11 @@
    the browser that asked; `email_login_attempts` (5) wrong codes drop the
    request together with the link; sign-in methods `email_code`,
    `email_code_two_factor`
+ - new password checked against Pwned Passwords on sign-up, reset and change,
+   off by default (`password_leak_check`, `password_leak_threshold`,
+   `password_leak_timeout`, `password_leak_endpoint`; `Support\PasswordLeak`,
+   `passwordLeakError()`, key `password_leak_error`): only 5 characters of the
+   SHA-1 leave the site, an unreachable service lets the password through
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`

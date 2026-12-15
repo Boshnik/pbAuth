@@ -44,6 +44,12 @@ class RegisterController extends AuthController
 
         $validated = $request->validate(Config::rules('register'));
 
+        // После правил, до счёта попыток: отвергнутый пароль не должен
+        // съедать человеку регистрацию из `register_ip_limit`.
+        if ($leaked = $this->passwordLeakError((string)($validated['password'] ?? ''))) {
+            return $leaked;
+        }
+
         // Засчитывается регистрация, прошедшая проверку полей: форма с
         // ошибкой в адресе не должна съедать человеку попытку. Счёт атомарный,
         // поэтому параллельные запросы предел не проскочат.

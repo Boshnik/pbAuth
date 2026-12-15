@@ -77,6 +77,13 @@ return [
     // 'email_login_ip_limit' => 10,  // запросов с IP в час
     // 'email_login_attempts' => 5,   // неверных кодов на запрос, потом гасится
 
+    // Новый пароль не из утечек (Pwned Passwords). Наружу уходят только первые
+    // 5 знаков SHA-1 пароля; сервис не ответил — пароль принимается.
+    // 'password_leak_check'     => false,
+    // 'password_leak_threshold' => 1,  // с какого числа вхождений слит
+    // 'password_leak_timeout'   => 2,  // секунд на соединение и ответ
+    // 'password_leak_endpoint'  => 'https://api.pwnedpasswords.com/range/',
+
     // Письма владельцу о событиях безопасности; по умолчанию все включены.
     // false вместо словаря выключает все разом.
     'notifications' => [

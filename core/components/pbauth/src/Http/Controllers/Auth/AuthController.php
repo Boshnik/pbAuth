@@ -12,6 +12,7 @@ use Boshnik\PbAuth\Support\EmailLogin;
 use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
+use Boshnik\PbAuth\Support\PasswordLeak;
 use Boshnik\PbAuth\Support\RequiredTwoFactor;
 use Boshnik\PbAuth\Support\SafeRedirect;
 use Boshnik\PbAuth\Support\SingleSession;
@@ -144,6 +145,25 @@ class AuthController extends Controller
     protected function securityPageAvailable(): bool
     {
         return LoginLog::enabled() || LogoutEverywhere::enabled() || TrustedDevices::enabled();
+    }
+
+    /**
+     * Новый пароль, который человек задал сам, — из известных утечек
+     * (Support\PasswordLeak, `password_leak_check`): готовый ответ с ошибкой
+     * поля `password` либо null. Зовётся последним перед записью: остальные
+     * проверки прошли, но ещё ничего не создано, не сменено и не погашено.
+     * Сервис не ответил — null, пароль принимается. Пароли, которые pbAuth
+     * придумывает сам (вход соцсетью), сюда не идут.
+     */
+    protected function passwordLeakError(string $password)
+    {
+        if (!PasswordLeak::rejects($password)) {
+            return null;
+        }
+
+        return response()->error('', [
+            'password' => lang('auth.password_leak_error'),
+        ]);
     }
 
     /**

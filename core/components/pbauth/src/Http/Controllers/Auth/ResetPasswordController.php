@@ -37,6 +37,12 @@ class ResetPasswordController extends AuthController
             return response()->error(lang('auth.invalid_token'));
         }
 
+        // Токен найден, но ещё не погашен: со слитым паролем ссылка остаётся
+        // годной, и человек пробует другой.
+        if ($leaked = $this->passwordLeakError((string)$request->password)) {
+            return $leaked;
+        }
+
         // Токен гасится вместе со сменой пароля, до входа: ссылка из письма
         // срабатывает один раз, даже если дальше вход не состоится.
         $user->set('password', $request->password);

@@ -320,4 +320,7 @@ return [
     'email_login_code_expired' => 'Der Code ist abgelaufen oder wurde bereits verwendet. Fordern Sie eine neue E-Mail an.',
     'security_method_email_code' => 'Code aus einer E-Mail',
     'security_method_email_code_two_factor' => 'Code aus einer E-Mail und Bestätigungscode',
+
+    // Prüfung des Passworts auf Datenlecks
+    'password_leak_error' => 'Dieses Passwort kommt in bekannten Datenlecks vor. Bitte wählen Sie ein anderes.',
 ];
