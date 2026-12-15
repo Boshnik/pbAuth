@@ -471,12 +471,26 @@ class PasskeyController extends LoginController
 
     protected function rpId(Request $request): string
     {
-        return Passkeys::rpId($request->host());
+        return Passkeys::rpId($this->requestHost($request));
     }
 
     protected function origins(Request $request): array
     {
-        return Passkeys::origins($request->host());
+        return Passkeys::origins($this->requestHost($request));
+    }
+
+    /**
+     * Домен запроса. `Request::host()` есть не во всех PageBlocks 3: в
+     * ранних его нет, и тогда домен - `http_host` MODX, тот же, из которого
+     * собран `site_url`.
+     */
+    protected function requestHost(Request $request): string
+    {
+        if (method_exists($request, 'host')) {
+            return (string)$request->host();
+        }
+
+        return (string)$this->modx->getOption('http_host', null, '');
     }
 
     protected function guardEnabled(): void

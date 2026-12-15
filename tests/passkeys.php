@@ -487,6 +487,10 @@ namespace {
         check("{$method}: выключено — 404 первым делом", (bool)preg_match('~function ' . $method . '\(Request \$request\)\s*\{\s*\$this->guardEnabled\(\);~', $ctl));
     }
     check('guardEnabled — abort(404) по passkeys_enabled', (bool)preg_match('~function guardEnabled\(\): void\s*\{\s*if \(!Passkeys::enabled\(\)\) \{\s*abort\(404\);~', $ctl));
+    // Request::host() появился в PageBlocks позже (c1116027): на dev и на
+    // боевом его нет, и вызов без проверки давал 500 на /login/passkey*.
+    $hostCalls = substr_count($ctl, '$request->host()');
+    check('домен запроса: host() только под method_exists, иначе http_host', $hostCalls === 1 && (bool)preg_match('~function requestHost\(Request \$request\): string\s*\{\s*if \(method_exists\(\$request, \'host\'\)\) \{\s*return \(string\)\$request->host\(\);\s*\}\s*return \(string\)\$this->modx->getOption\(\'http_host\', null, \'\'\);~', $ctl) && !str_contains($body($ctl, 'rpId') . $body($ctl, 'origins'), '$request->host('));
     $routes = $src('routes/auth.php');
     foreach (['passkeyLoginOptions' => "'/login/passkey/options'", 'passkeyLogin' => "'/login/passkey'", 'passkeyRegisterOptions' => "'/profile/passkeys/options'", 'passkeyRegister' => "'/profile/passkeys'", 'passkeyDelete' => "'/profile/passkeys/delete'"] as $name => $uri) {
         check("маршрут {$name}", (bool)preg_match('~Route::post\(' . preg_quote($uri, '~') . ', Controllers::action\(\'passkey\', \'\w+\'\)\)->name\(\'' . $name . '\'\)~', $routes));
