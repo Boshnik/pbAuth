@@ -33,6 +33,8 @@ class SecurityNotice
     public const LOGOUT_EVERYWHERE = 'logout_everywhere';
     public const TRUSTED_DEVICE_ADDED = 'trusted_device_added';
     public const TRUSTED_DEVICES_FORGOTTEN = 'trusted_devices_forgotten';
+    public const PASSKEY_ADDED = 'passkey_added';
+    public const PASSKEY_REMOVED = 'passkey_removed';
 
     public const EVENTS = [
         self::PASSWORD_CHANGED,
@@ -46,6 +48,8 @@ class SecurityNotice
         self::LOGOUT_EVERYWHERE,
         self::TRUSTED_DEVICE_ADDED,
         self::TRUSTED_DEVICES_FORGOTTEN,
+        self::PASSKEY_ADDED,
+        self::PASSKEY_REMOVED,
     ];
 
     /**
@@ -80,7 +84,7 @@ class SecurityNotice
 
     /**
      * Шлёт письмо. `$context` — подстановки текста события (`provider`,
-     * `email`). `$email` — куда слать, если не на почту профиля: смена почты
+     * `email`, `name` — имя ключа доступа). `$email` — куда слать, если не на почту профиля: смена почты
      * сообщается на прежний адрес. true — письмо ушло.
      */
     public static function send($user, string $event, array $context = [], ?string $email = null): bool
@@ -124,7 +128,7 @@ class SecurityNotice
     public static function data($user, string $event, array $context = [], ?int $time = null, ?string $ip = null): array
     {
         $replace = [];
-        foreach (['provider', 'email'] as $key) {
+        foreach (['provider', 'email', 'name'] as $key) {
             $replace[$key] = (string)($context[$key] ?? '');
         }
 

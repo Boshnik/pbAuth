@@ -10,7 +10,8 @@ use Illuminate\Database\Capsule\Manager as DB;
  * Пишется только то, что касается существующего пользователя: удачный вход
  * любым путём, неверный пароль, неверный код второго фактора, вход менеджера
  * под пользователем, смена пароля, «выйти на всех устройствах», устройство
- * добавлено в доверенные и доверенные забыты. Попытки с
+ * добавлено в доверенные и доверенные забыты, ключ доступа добавлен и
+ * удалён. Попытки с
  * несуществующим логином не пишутся — это шум ботов, а не история аккаунта.
  *
  * Запись не должна ломать вход: таблицы может не быть (файлы залиты, миграция
@@ -35,6 +36,8 @@ class LoginLog
     public const LOGOUT_EVERYWHERE = 'logout_everywhere';
     public const TRUSTED_DEVICE_ADDED = 'trusted_device_added';
     public const TRUSTED_DEVICES_FORGOTTEN = 'trusted_devices_forgotten';
+    public const PASSKEY_ADDED = 'passkey_added';
+    public const PASSKEY_REMOVED = 'passkey_removed';
 
     public const METHOD_PASSWORD = 'password';
     public const METHOD_TWO_FACTOR = 'two_factor';

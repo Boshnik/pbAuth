@@ -91,6 +91,90 @@
     </div>
 {/if}
 
+{if $passkeys_enabled?}
+    {* Ключи доступа. Добавляет и удаляет их passkeys.js: ответ браузера
+       собирает только он. Форма добавления спрятана, пока скрипт не
+       убедится, что браузер умеет ключи. Имя ключа дал человек - печать
+       только экранированная. *}
+    <div class="border rounded-4 p-4 mb-4" data-passkeys
+         data-msg-cancelled="{lang('auth.passkeys_cancelled')|escape}"
+         data-msg-exists="{lang('auth.passkeys_exists')|escape}"
+         data-msg-failed="{lang('auth.passkeys_failed')|escape}">
+        <h4>{lang 'auth.passkeys_title'}</h4>
+        <p class="small text-muted">{lang 'auth.passkeys_hint'}</p>
+        <p class="form-message d-none" pb-message></p>
+        {if $passkeys}
+            <div class="table-responsive mb-3">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">{lang 'auth.passkeys_col_name'}</th>
+                            <th scope="col">{lang 'auth.passkeys_col_added'}</th>
+                            <th scope="col">{lang 'auth.passkeys_col_used'}</th>
+                            <th scope="col"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {foreach $passkeys as $passkey}
+                            <tr>
+                                <td>{$passkey.name|escape}{if $passkey.synced} <span class="badge text-bg-light">{lang 'auth.passkeys_synced'}</span>{/if}</td>
+                                <td class="text-nowrap">{$passkey.added|escape}</td>
+                                <td class="text-nowrap">{if $passkey.used}{$passkey.used|escape}{else}{lang 'auth.passkeys_never_used'}{/if}</td>
+                                <td class="text-end">
+                                    <form action="{route 'passkeyDelete'}" method="post" data-passkey-delete
+                                          data-confirm="{lang('auth.passkeys_delete_confirm', ['name' => $passkey.name])|escape}">
+                                        <input type="hidden" name="_token" value="{csrf_token}">
+                                        <input type="hidden" name="id" value="{$passkey.id|escape}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">{lang 'auth.passkeys_delete_submit'}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {/foreach}
+                    </tbody>
+                </table>
+            </div>
+        {else}
+            <p>{lang 'auth.passkeys_empty'}</p>
+        {/if}
+        {if $passkeys_can_add}
+            <form action="{route 'passkeyRegister'}" method="post" data-passkey-register data-options="{route 'passkeyRegisterOptions'}" hidden>
+                <input type="hidden" name="_token" value="{csrf_token}">
+                <h5>{lang 'auth.passkeys_add_title'}</h5>
+                <div class="form-group mb-3">
+                    <label class="mb-2" for="passkey_name">{lang 'auth.passkeys_name_label'}</label>
+                    <input type="text" name="name" id="passkey_name" class="form-control" maxlength="64" placeholder="{lang('auth.passkeys_name_placeholder')|escape}">
+                    <span class="invalid-feedback" data-error="name"></span>
+                </div>
+                {if $passkeys_password}
+                    <div class="form-group mb-3">
+                        <label class="mb-2" for="passkey_password">{lang 'auth.field_current_password'}</label>
+                        <input type="password" name="password" id="passkey_password" class="form-control" autocomplete="current-password">
+                        <span class="invalid-feedback" data-error="password"></span>
+                    </div>
+                {/if}
+                {if $passkeys_code}
+                    <div class="form-group mb-3">
+                        <label class="mb-2" for="passkey_code">{if $passkeys_password}{lang 'auth.passkeys_code_or_label'}{else}{lang 'auth.passkeys_code_label'}{/if}</label>
+                        <input type="text" name="code" id="passkey_code" class="form-control" inputmode="numeric" autocomplete="one-time-code">
+                        <span class="invalid-feedback" data-error="code"></span>
+                    </div>
+                {/if}
+                {if !$passkeys_password && !$passkeys_code}
+                    <p class="small text-muted">{lang('auth.passkeys_fresh_hint', ['minutes' => $passkeys_fresh_minutes])|escape}</p>
+                {/if}
+                <button type="submit" class="btn btn-success">
+                    <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>
+                    <span role="status">{lang 'auth.passkeys_add_submit'}</span>
+                </button>
+            </form>
+            <p class="small text-muted mb-0" data-passkey-unsupported hidden>{lang 'auth.passkeys_unsupported'}</p>
+        {else}
+            <p class="small mb-0">{lang('auth.passkeys_limit', ['limit' => $passkeys_limit])|escape}</p>
+        {/if}
+    </div>
+    <script src="{$passkeys_script|escape}" defer></script>
+{/if}
+
 {if $logout_everywhere}
     <form class="border border-danger rounded-4 p-4" action="{route 'logoutEverywhere'}" method="post" pb-form>
         <input type="hidden" name="_token" value="{csrf_token}">

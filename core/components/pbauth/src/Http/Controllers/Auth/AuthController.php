@@ -13,6 +13,7 @@ use Boshnik\PbAuth\Support\EmailLogin;
 use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
+use Boshnik\PbAuth\Support\Passkeys;
 use Boshnik\PbAuth\Support\PasswordLeak;
 use Boshnik\PbAuth\Support\RequiredTwoFactor;
 use Boshnik\PbAuth\Support\SafeRedirect;
@@ -145,7 +146,7 @@ class AuthController extends Controller
      */
     protected function securityPageAvailable(): bool
     {
-        return LoginLog::enabled() || LogoutEverywhere::enabled() || TrustedDevices::enabled();
+        return LoginLog::enabled() || LogoutEverywhere::enabled() || TrustedDevices::enabled() || Passkeys::enabled();
     }
 
     /**

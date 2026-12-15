@@ -106,6 +106,23 @@ return [
         'social_email' => [
             'email' => 'required|email|unique:user_attributes',
         ],
+        // Ключ доступа: подтверждение перед добавлением — как у выключения
+        // второго фактора, пароль или код; что годится, решает контроллер.
+        'passkey_confirm' => [
+            'password' => 'nullable|string',
+            'code' => 'nullable|string|min:6|max:12',
+        ],
+        // Ответ браузера base64url. Идентификатор ключа — до 1023 байт, то
+        // есть до 1364 знаков; остальное — с запасом.
+        'passkey_register' => [
+            'name' => 'nullable|string|max:64',
+            'id' => 'required|string|max:1400',
+            'clientDataJSON' => 'required|string|max:8192',
+            'attestationObject' => 'required|string|max:65536',
+        ],
+        'passkey_delete' => [
+            'id' => 'required|integer',
+        ],
         'profile' => [
             // Запрет ровно на пять знаков разметки, а не белый список.
             // Регистрация выше строже - там `alpha_dash:ascii`, - но правило
@@ -200,6 +217,8 @@ return [
         'logout_everywhere' => true,
         'trusted_device_added' => true,
         'trusted_devices_forgotten' => true,
+        'passkey_added' => true,
+        'passkey_removed' => true,
     ],
 
     // Журнал входов: удачные входы всеми путями, неверный пароль и неверный
@@ -419,6 +438,7 @@ return [
         'impersonate' => \Boshnik\PbAuth\Http\Controllers\Auth\ImpersonateController::class,
         'security' => \Boshnik\PbAuth\Http\Controllers\Auth\SecurityController::class,
         'email_login' => \Boshnik\PbAuth\Http\Controllers\Auth\EmailLoginController::class,
+        'passkey' => \Boshnik\PbAuth\Http\Controllers\Auth\PasskeyController::class,
     ],
 
     // Слушатели событий. Ключи — константы Dispatcher.

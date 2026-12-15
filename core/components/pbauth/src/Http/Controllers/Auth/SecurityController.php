@@ -2,17 +2,22 @@
 
 namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
+use Boshnik\PbAuth\Social\SocialAccounts;
+use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\EmailLogin;
 use Boshnik\PbAuth\Support\LoginLog;
 use Boshnik\PbAuth\Support\LogoutEverywhere;
+use Boshnik\PbAuth\Support\Passkeys;
 use Boshnik\PbAuth\Support\PasswordLeak;
 use Boshnik\PbAuth\Support\SecurityNotice;
 use Boshnik\PbAuth\Support\TrustedDevices;
+use Boshnik\PbAuth\Support\TwoFactor;
 use Boshnik\PbAuth\Support\UserAgent;
 
 /**
  * Страница «Безопасность» в профиле: последние входы в аккаунт, кнопка
- * «Выйти на всех устройствах» и доверенные устройства.
+ * «Выйти на всех устройствах», доверенные устройства и ключи доступа
+ * (добавляет и удаляет их PasskeyController).
  *
  * Человек видит, когда, откуда и каким способом входили в его аккаунт, и
  * замечает чужое. Всё, что печатается, кроме меток, пришло от клиента
@@ -41,7 +46,43 @@ class SecurityController extends AuthController
             'trusted_count' => count($devices),
             // Пароль этого входа нашёлся в утечках (Support\PasswordLeak).
             'password_leaked' => PasswordLeak::flagged($this->modx->user),
-        ]);
+        ] + $this->passkeysData($this->modx->user));
+    }
+
+    /**
+     * Раздел ключей доступа. `passkeys_password` и `passkeys_code` — чем
+     * форма добавления просит подтвердить себя; ни того ни другого — у
+     * человека нет ни пароля, ни второго фактора, ему хватает свежего входа
+     * (`passkeys_fresh_minutes`, PasskeyController::confirmOwner()).
+     */
+    protected function passkeysData($user): array
+    {
+        if (!Passkeys::enabled()) {
+            return ['passkeys_enabled' => false];
+        }
+
+        $rows = Passkeys::listFor((int)$user->get('id'));
+
+        return [
+            'passkeys_enabled' => true,
+            'passkeys' => array_map(static function (array $row): array {
+                $used = (int)($row['last_used_at'] ?? 0);
+
+                return [
+                    'id' => (int)($row['id'] ?? 0),
+                    'name' => (string)($row['name'] ?? '') !== '' ? (string)$row['name'] : lang('auth.passkeys_default_name'),
+                    'added' => date('d.m.Y H:i', (int)($row['created_at'] ?? 0)),
+                    'used' => $used > 0 ? date('d.m.Y H:i', $used) : '',
+                    'synced' => !empty($row['backed_up']),
+                ];
+            }, $rows),
+            'passkeys_can_add' => Passkeys::underLimit(count($rows)),
+            'passkeys_limit' => Passkeys::limit(),
+            'passkeys_password' => !SocialAccounts::isPasswordless($user),
+            'passkeys_code' => (bool)Config::get('two_factor_enabled', true) && TwoFactor::isEnabled($user),
+            'passkeys_fresh_minutes' => (int)ceil(Passkeys::freshLogin() / 60),
+            'passkeys_script' => $this->modx->getOption('assets_url', null, '/assets/') . 'components/pbauth/js/passkeys.js',
+        ];
     }
 
     /**

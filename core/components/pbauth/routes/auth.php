@@ -47,6 +47,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/security/logout-all', Controllers::action('security', 'logoutEverywhere'))->name('logoutEverywhere');
     Route::post('/profile/security/trusted-devices/forget', Controllers::action('security', 'forgetDevices'))->name('forgetTrustedDevices');
 
+    // Ключи доступа (`passkeys_enabled`): выключено — контроллер отвечает 404.
+    Route::post('/profile/passkeys/options', Controllers::action('passkey', 'registerOptions'))->name('passkeyRegisterOptions');
+    Route::post('/profile/passkeys', Controllers::action('passkey', 'register'))->name('passkeyRegister');
+    Route::post('/profile/passkeys/delete', Controllers::action('passkey', 'delete'))->name('passkeyDelete');
+
     Route::get('/logout', Controllers::action('login', 'logout'))->name('logout');
 });
 
