@@ -110,7 +110,7 @@ class Cbor
 
                 return $items;
             case 5:
-                $this->fits($argument * 2);
+                $this->fits($argument, 2);
                 $map = [];
                 for ($i = 0; $i < $argument; $i++) {
                     $key = $this->item($depth + 1);
@@ -175,13 +175,15 @@ class Cbor
     }
 
     /**
-     * Каждый элемент занимает хотя бы байт: число элементов больше остатка
-     * входа — заведомо обрезанный или поддельный вход, и памяти под него не
-     * выделяем.
+     * Каждый элемент занимает хотя бы байт (пара словаря — два): число
+     * элементов больше остатка входа — заведомо обрезанный или поддельный
+     * вход, и памяти под него не выделяем.
      */
-    private function fits(int $items): void
+    private function fits(int $items, int $bytesPerItem = 1): void
     {
-        if ($items < 0 || $items > $this->length - $this->offset) {
+        // Делением, а не умножением: число пар словаря на 2 переполнилось бы
+        // во float.
+        if ($items < 0 || $items > intdiv($this->length - $this->offset, $bytesPerItem)) {
             throw new WebAuthnException(WebAuthnException::MALFORMED, 'CBOR: элементов больше, чем байтов');
         }
     }

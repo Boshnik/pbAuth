@@ -280,6 +280,38 @@ class Passkeys
         ];
     }
 
+    /**
+     * Вход ключом: найденная строка `$row` против ответа браузера
+     * (`clientDataJSON`, `authenticatorData`, `signature`, `userHandle` —
+     * байтами). `$ownerHandle` — идентификатор владельца ключа (userHandle()).
+     * Ключ, заведённый под другим rpId, и чужой `userHandle` отклоняются до
+     * подписи. Отказ — WebAuthnException, иначе — то, что вернул
+     * WebAuthn::verifyAssertion().
+     */
+    public static function checkAssertion(array $row, string $ownerHandle, array $response, string $challenge, string $rpId, array $origins): array
+    {
+        if ((string)($row['rp_id'] ?? '') !== $rpId) {
+            throw new WebAuthnException(WebAuthnException::RP_ID, 'ключ заведён под rpId ' . (string)($row['rp_id'] ?? ''));
+        }
+
+        $presented = (string)($response['userHandle'] ?? '');
+        if ($ownerHandle === '' || $presented === '' || !hash_equals($ownerHandle, $presented)) {
+            throw new WebAuthnException(WebAuthnException::KEY, 'userHandle не владельца ключа');
+        }
+
+        return WebAuthn::verifyAssertion(
+            (string)($response['clientDataJSON'] ?? ''),
+            (string)($response['authenticatorData'] ?? ''),
+            (string)($response['signature'] ?? ''),
+            $challenge,
+            $rpId,
+            $origins,
+            (string)($row['public_key'] ?? ''),
+            (int)($row['alg'] ?? 0),
+            (int)($row['sign_count'] ?? 0)
+        );
+    }
+
     /* ------------------------------------------------------------------ */
     /* Пользователь для WebAuthn                                           */
     /* ------------------------------------------------------------------ */

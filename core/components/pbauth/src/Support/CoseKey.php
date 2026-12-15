@@ -79,7 +79,10 @@ class CoseKey
         }
 
         $key = @openssl_pkey_get_public($pem);
-        if ($key === false) {
+        $details = $key !== false ? openssl_pkey_get_details($key) : false;
+        // Алгоритм строки и тип ключа обязаны сходиться: иначе подпись
+        // проверялась бы не тем алгоритмом, под которым ключ заведён.
+        if (!is_array($details) || ($details['type'] ?? null) !== ($alg === static::ES256 ? OPENSSL_KEYTYPE_EC : OPENSSL_KEYTYPE_RSA)) {
             static::clearErrors();
 
             return false;

@@ -257,25 +257,18 @@ class PasskeyController extends LoginController
         }
 
         try {
-            if ((string)$row['rp_id'] !== $rpId) {
-                throw new WebAuthnException(WebAuthnException::RP_ID, "ключ заведён под rpId {$row['rp_id']}");
-            }
-
-            $handle = Passkeys::userHandle((int)$row['user_id']);
-            if ($handle === '' || $userHandle === '' || !hash_equals($handle, $userHandle)) {
-                throw new WebAuthnException(WebAuthnException::KEY, 'userHandle не владельца ключа');
-            }
-
-            $verified = WebAuthn::verifyAssertion(
-                $clientData,
-                $authenticatorData,
-                $signature,
+            $verified = Passkeys::checkAssertion(
+                $row,
+                Passkeys::userHandle((int)$row['user_id']),
+                [
+                    'clientDataJSON' => $clientData,
+                    'authenticatorData' => $authenticatorData,
+                    'signature' => $signature,
+                    'userHandle' => $userHandle,
+                ],
                 $challenge,
                 $rpId,
-                $this->origins($request),
-                (string)$row['public_key'],
-                (int)$row['alg'],
-                (int)$row['sign_count']
+                $this->origins($request)
             );
         } catch (WebAuthnException $e) {
             $this->modx->log(\modX::LOG_LEVEL_ERROR, "[pbAuth] Вход ключом доступа {$row['id']} пользователя {$row['user_id']} отклонён ({$e->reason()}): {$e->getMessage()}");
