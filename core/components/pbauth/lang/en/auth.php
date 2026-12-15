@@ -160,6 +160,7 @@ return [
     // account
     'account_blocked' => 'This account is blocked.',
     'account_inactive' => 'This account is not activated.',
+    'login_inactive' => 'Your email is not confirmed yet: open the link from the email. <a href=":resend">Send the email again</a>.',
 
     // single session
     'session_taken_over' => 'You have been signed out: the same account was used to sign in elsewhere.',

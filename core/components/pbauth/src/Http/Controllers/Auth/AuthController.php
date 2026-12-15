@@ -7,6 +7,7 @@ use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PageBlocks\Support\RateLimiter;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Support\AccountAccess;
+use Boshnik\PbAuth\Support\AfterResponse;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\EmailLogin;
 use Boshnik\PbAuth\Support\Impersonation;
@@ -596,14 +597,15 @@ class AuthController extends Controller
 
         $verifyUrl = MODX_SITE_URL . 'verify-email/' . $token;
 
-        Mail::to($email)
+        // После ответа: по задержке не должно быть видно, есть ли аккаунт.
+        AfterResponse::run(static fn () => Mail::to($email)
             ->subject(lang('auth.register_subject'))
             ->view('file:auth/chunks/email.verifyEmail', [
                 'username' => $username,
                 'email' => $email,
                 'verifyUrl' => $verifyUrl,
             ])
-            ->send();
+            ->send());
     }
 
     public function getProcessorError($response)

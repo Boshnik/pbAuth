@@ -4,6 +4,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PageBlocks\Support\Mail;
+use Boshnik\PbAuth\Support\AfterResponse;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Token;
 
@@ -49,10 +50,7 @@ class ForgotPasswordController extends AuthController
             $validated['username'] = $user->username;
             $validated['link'] = "{$homePage}reset-password/$token";
 
-            Mail::to($validated['email'])
-                ->subject(lang('auth.reset_password_subject'))
-                ->view('file:auth/chunks/email.resetPassword', $validated)
-                ->send();
+            $this->sendResetPasswordMail($validated);
         }
 
         return response()->success(lang('auth.forgot_password_success'));
@@ -66,6 +64,19 @@ class ForgotPasswordController extends AuthController
      * — выданная сейчас ссылка сброса убила бы ссылку подтверждения. Такому
      * пользователю нужна страница повторной отправки, а не эта.
      */
+    /**
+     * Письмо со ссылкой сброса - после ответа клиенту (Support\AfterResponse):
+     * иначе известная почта отвечала бы на время SMTP-сессии дольше
+     * неизвестной.
+     */
+    protected function sendResetPasswordMail(array $data): void
+    {
+        AfterResponse::run(static fn () => Mail::to($data['email'])
+            ->subject(lang('auth.reset_password_subject'))
+            ->view('file:auth/chunks/email.resetPassword', $data)
+            ->send());
+    }
+
     protected function findResettableUser(string $email)
     {
         $profile = $this->modx->getObject($this->profileClassKey, ['email' => $email]);

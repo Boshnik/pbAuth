@@ -5,6 +5,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PbAuth\Support\AfterResponse;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\EmailLogin;
@@ -346,16 +347,19 @@ class EmailLoginController extends LoginController
 
     protected function sendEmailLoginMail($user, string $email, string $token, string $code): void
     {
-        Mail::to($email)
+        $data = [
+            'username' => (string)$user->get('username'),
+            'email' => $email,
+            'link' => $this->modx->getOption('site_url') . 'login/email/' . $token,
+            'code' => $code,
+            'minutes' => (int)ceil(EmailLogin::ttl() / 60),
+        ];
+
+        // После ответа: по задержке не должно быть видно, есть ли аккаунт.
+        AfterResponse::run(static fn () => Mail::to($email)
             ->subject(lang('auth.email_login_subject'))
-            ->view('file:auth/chunks/email.emailLogin', [
-                'username' => (string)$user->get('username'),
-                'email' => $email,
-                'link' => $this->modx->getOption('site_url') . 'login/email/' . $token,
-                'code' => $code,
-                'minutes' => (int)ceil(EmailLogin::ttl() / 60),
-            ])
-            ->send();
+            ->view('file:auth/chunks/email.emailLogin', $data)
+            ->send());
     }
 
     /**

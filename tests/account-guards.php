@@ -106,6 +106,11 @@ check('2FA: попытка засчитывается до сверки кода
 check('2FA: верный код сбрасывает счётчик', str_contains($verifyBody, 'RateLimiter::clear(static::attemptsKey($user));'));
 check('2FA: счётчика в сессии больше нет', !str_contains($twoFactor, "['attempts']"));
 check('вход с 2FA: блокировка до пароля', strpos($login, '$this->checkIsBlocked($user)') < strpos($login, '->passwordMatches('));
+preg_match('~function concealedDenial\(.*?\n    }\n~s', $login, $concealM);
+$conceal = $concealM[0] ?? '';
+check('отказ MODX при неверном пароле прячется за общим ответом', str_contains($conceal, '->passwordMatches($password)') && str_contains($conceal, '$this->invalidCredentials()'));
+check('вход паролем: отказ процессора идёт через concealedDenial', str_contains($login, "\$this->concealedDenial(\$user, (string)\$request->password, (string)\$response->getMessage())"));
+check('вход с 2FA: блокировка и allowed_ip через concealedDenial', substr_count($login, '$this->concealedDenial($user, (string)$request->password, (string)$error)') === 2);
 check('вход с 2FA: неверный пароль считается', str_contains($login, '$this->failedLogin($user);'));
 
 $defaults = (string) file_get_contents(__DIR__ . '/../core/components/pbauth/config/defaults.php');

@@ -56,7 +56,8 @@ class LoginController extends AuthController
                 return $this->invalidCredentials();
             }
 
-            return $this->getProcessorError($response);
+            return $this->concealedDenial($user, (string)$request->password, (string)$response->getMessage())
+                ?? $this->getProcessorError($response);
         }
 
         // Обычный вход идёт через процессор MODX, а он про наш учёт сессий не
@@ -201,15 +202,17 @@ class LoginController extends AuthController
         }
 
         if ($error = $this->checkIsBlocked($user)) {
-            return response()->error('', [
-                'username' => $error,
-            ]);
+            return $this->concealedDenial($user, (string)$request->password, (string)$error)
+                ?? response()->error('', [
+                    'username' => $error,
+                ]);
         }
 
         if ($error = $this->userSettingsDenial($user, $request->ip())) {
-            return response()->error('', [
-                'username' => $error,
-            ]);
+            return $this->concealedDenial($user, (string)$request->password, (string)$error)
+                ?? response()->error('', [
+                    'username' => $error,
+                ]);
         }
 
         if (!$user->passwordMatches($request->password)) {
@@ -272,6 +275,37 @@ class LoginController extends AuthController
         }
 
         return false;
+    }
+
+    /**
+     * Отказ до проверки пароля - неактивный, заблокированный, вне `allowed_ip`
+     * - процессор MODX сообщает своим текстом, и по нему было видно, что
+     * аккаунт с таким логином есть и в каком он состоянии, без знания пароля.
+     * Поэтому пароль сверяем сами: неверный - тот же ответ, что и всегда.
+     * Тому, кто знает пароль, причину называем: неактивному - что почту надо
+     * подтвердить, остальным - текстом MODX как есть (null).
+     *
+     * failedlogincount здесь не растёт: заблокированному он ни к чему, а
+     * неактивного блокировка MODX и раньше не считала.
+     */
+    protected function concealedDenial($user, string $password, string $error)
+    {
+        if (!$user->passwordMatches($password)) {
+            $this->recordLogin($user, LoginLog::METHOD_PASSWORD, LoginLog::LOGIN_FAILED);
+
+            return $this->invalidCredentials();
+        }
+
+        $this->modx->lexicon->load('core:login');
+
+        if ($error === $this->modx->lexicon('login_user_inactive')) {
+            return response()->error(
+                lang('auth.login_inactive', ['resend' => route('pageResendVerification')]),
+                ['username' => lang('auth.account_inactive')]
+            );
+        }
+
+        return null;
     }
 
     protected function failedLogin($user): void

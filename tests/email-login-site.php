@@ -153,6 +153,9 @@ $fenom->addFunction('route', static function (array $params) use (&$routes) {
     return '/' . ($params[0] ?? '');
 });
 $fenom->addFunction('csrf_token', static fn () => 'token');
+// Сайтовые теги защиты форм (App/Helpers/fenom/inline_tags.php).
+$fenom->addFunction('turnstile', static fn () => '');
+$fenom->addFunction('form_guard', static fn () => '<input type="hidden" name="honeypot" value="">');
 
 $payload = '" autofocus onfocus=alert(1) x="';
 $raw = 'alert(1) x="';

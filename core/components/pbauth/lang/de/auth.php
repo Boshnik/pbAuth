@@ -160,6 +160,7 @@ return [
     // account
     'account_blocked' => 'Dieses Konto ist gesperrt.',
     'account_inactive' => 'Dieses Konto ist nicht aktiviert.',
+    'login_inactive' => 'Ihre E-Mail-Adresse ist noch nicht bestätigt: Öffnen Sie den Link aus der E-Mail. <a href=":resend">E-Mail erneut senden</a>.',
 
     // single session
     'session_taken_over' => 'Sie wurden abgemeldet: dasselbe Konto wurde anderswo angemeldet.',
