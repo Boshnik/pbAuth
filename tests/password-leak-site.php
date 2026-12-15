@@ -54,7 +54,7 @@ $keys = password_leak_keys($root);
 
 // Ключи сайтовых шаблонов тоже: сайт мог позвать ключ, которого нет в
 // компоненте.
-foreach (glob($app . 'elements/auth/chunks/*.tpl') ?: [] as $file) {
+foreach (array_merge(glob($app . 'elements/auth/chunks/*.tpl') ?: [], glob($app . 'elements/chunks/profile/*.tpl') ?: []) as $file) {
     preg_match_all('~auth\.(password_leak_[a-z_]+)\b~', (string)file_get_contents($file), $m);
     $keys = array_values(array_unique(array_merge($keys, $m[1])));
 }
@@ -98,6 +98,17 @@ function site_lang(string $key, array $replace = []): string
     }
 
     return $text;
+}
+
+/** `$modx`, который View отдаёт любому чанку: здесь - только плейсхолдеры. */
+class PasswordLeakModxStub
+{
+    public array $placeholders = [];
+
+    public function getPlaceholder(string $key)
+    {
+        return $this->placeholders[$key] ?? null;
+    }
 }
 
 class PasswordLeakSiteProvider extends pbFenom\Provider
@@ -146,6 +157,20 @@ foreach ($locales as $locale) {
         check("{$locale}: смена пароля без отметки - блока нет", !str_contains($old, $title) && !str_contains($clean, $title) && !preg_match($bare, $old));
         $on = $fenom->fetch('auth/chunks/form.changePassword', ['password_leaked' => true] + $base);
         check("{$locale}: смена пароля - блок и ссылка к полю", str_contains($on, $title) && str_contains($on, 'href="#password"') && str_contains($on, 'id="password"') && !preg_match($bare, $on));
+
+        // Кабинет /profile: форма смены пароля - блок ресурса, ему приходят
+        // только данные блока и `$modx`. Признак - плейсхолдер, который ставит
+        // сайтовый ProfileController::show(); со старым pbAuth его нет.
+        $modxStub = new PasswordLeakModxStub();
+        $cabinet = ['modx' => $modxStub] + $base;
+        $old = $fenom->fetch('chunks/profile/form.changePassword', $cabinet);
+        check("{$locale}: кабинет без плейсхолдера - блока нет", !str_contains($old, $title) && str_contains($old, 'name="old_password"') && !preg_match($bare, $old));
+        $modxStub->placeholders['pbauth.password_leaked'] = false;
+        check("{$locale}: кабинет, пароль чистый - блока нет", !str_contains($fenom->fetch('chunks/profile/form.changePassword', $cabinet), $title));
+        $modxStub->placeholders['pbauth.password_leaked'] = true;
+        $on = $fenom->fetch('chunks/profile/form.changePassword', $cabinet);
+        check("{$locale}: кабинет - блок и ссылка к полю этой формы", str_contains($on, $title) && str_contains($on, $text) && str_contains($on, 'href="#password"') && substr_count($on, 'id="password"') === 1 && !preg_match($bare, $on));
+        check("{$locale}: кабинет - переменная страницы блок не включает", !str_contains($fenom->fetch('chunks/profile/form.changePassword', ['modx' => new PasswordLeakModxStub(), 'password_leaked' => true] + $base), $title));
     } catch (\Throwable $e) {
         check("{$locale}: шаблоны собираются", false, $e->getMessage());
     }
@@ -162,14 +187,27 @@ foreach (array_merge([$app . 'elements/auth/chunks/auth_modal.tpl'], glob($app .
     check(basename(dirname($file)) . '/' . basename($file) . ': пакет не трогает', !str_contains((string)file_get_contents($file), 'password_leak'));
 }
 
-$changeTpl = (string)file_get_contents($app . 'elements/auth/chunks/form.changePassword.tpl');
-check('form.changePassword.tpl: переводы строк CRLF целиком', substr_count($changeTpl, "\n") === substr_count($changeTpl, "\r\n"));
+foreach (['auth/chunks/form.changePassword.tpl', 'chunks/profile/form.changePassword.tpl'] as $tpl) {
+    $body = (string)file_get_contents($app . 'elements/' . $tpl);
+    check("{$tpl}: переводы строк CRLF целиком", substr_count($body, "\n") === substr_count($body, "\r\n"));
+}
+
+// Кабинетный чанк: признак только из плейсхолдера, без новых функций.
+// Вызовы в теге - имена перед `(`, кроме методов объекта (`->имя(`).
+$cabinetTpl = (string)file_get_contents($app . 'elements/chunks/profile/form.changePassword.tpl');
+$cabinetBody = (string)preg_replace('~\{\*.*?\*\}~us', '', $cabinetTpl);
+preg_match_all('~(?<![>\w$])([a-z_][a-z0-9_]*)\s*\(~i', implode(' ', preg_match_all('~\{[^{}]*\}~u', $cabinetBody, $tags) ? $tags[0] : []), $fn);
+check('кабинетный чанк: признак читается из плейсхолдера', str_contains($cabinetTpl, "{if \$modx->getPlaceholder('pbauth.password_leaked')}"));
+check('кабинетный чанк: функций в тегах нет', $fn[1] === [], implode(', ', $fn[1]));
 
 echo PHP_EOL, '--- Подключение ---', PHP_EOL;
 
 $config = (string)file_get_contents($app . 'config/pbauth.php');
 // Ссылка из блока ведёт на /profile/password: кабинетный templates/profile
 // $form не подставляет, и страница вышла бы без формы.
+$profileCtl = (string)file_get_contents($app . 'Http/Controllers/Auth/ProfileController.php');
+check('кабинет: контроллер ставит признак до отрисовки страницы', (bool)preg_match('~function show\(\)\s*\{.*?setPlaceholder\(self::PASSWORD_LEAKED, \$leaked\);\s*return parent::show\(\);~s', $profileCtl) && str_contains($profileCtl, "public const PASSWORD_LEAKED = 'pbauth.password_leaked';"));
+check('кабинет: со старым pbAuth без фатала', str_contains($profileCtl, 'class_exists(\\Boshnik\\PbAuth\\Support\\PasswordLeak::class)') && str_contains($profileCtl, "method_exists(\\Boshnik\\PbAuth\\Support\\PasswordLeak::class, 'flagged')"));
 check('смена пароля рисуется обёрткой с формой', str_contains($config, "'change_password' => 'file:auth/templates/profile',"));
 check('на сайте обе проверки включены', str_contains($config, "'password_leak_check' => true,") && str_contains($config, "'password_leak_check_on_login' => true,"));
 
