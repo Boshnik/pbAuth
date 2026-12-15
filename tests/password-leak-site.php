@@ -168,6 +168,9 @@ check('form.changePassword.tpl: переводы строк CRLF целиком'
 echo PHP_EOL, '--- Подключение ---', PHP_EOL;
 
 $config = (string)file_get_contents($app . 'config/pbauth.php');
+// Ссылка из блока ведёт на /profile/password: кабинетный templates/profile
+// $form не подставляет, и страница вышла бы без формы.
+check('смена пароля рисуется обёрткой с формой', str_contains($config, "'change_password' => 'file:auth/templates/profile',"));
 check('на сайте обе проверки включены', str_contains($config, "'password_leak_check' => true,") && str_contains($config, "'password_leak_check_on_login' => true,"));
 
 $register = (string)file_get_contents($app . 'Http/Controllers/Auth/RegisterController.php');
