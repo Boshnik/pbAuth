@@ -200,6 +200,8 @@ namespace {
                 'pending_email_token' => null,
                 'pending_email_expires' => 0,
                 'sessions_valid_after' => 0,
+                'password_leak_fingerprint' => null,
+                'password_leaked' => 0,
             ], $values);
 
             return 1;
