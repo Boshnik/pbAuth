@@ -147,6 +147,7 @@ $fenom->addFunction('lang', static fn (array $params) => site_lang($params[0] ??
 $fenom->addModifier('lang', static fn ($key, array $params = []) => site_lang((string) $key, $params));
 $fenom->addModifier('config', static fn ($key = '') => ['site_name' => 'Site', 'site_url' => 'https://example.com/', 'emailsender' => 'no-reply@example.com'][$key] ?? '');
 $fenom->addModifier('lang_tag', static fn ($locale = '') => (string) $locale);
+$fenom->addModifier('asset', static fn ($path) => '/' . $path);
 $fenom->addFunction('route', static function (array $params) use (&$routes) {
     $routes[] = $params[0] ?? '';
 
@@ -161,7 +162,21 @@ $payload = '" autofocus onfocus=alert(1) x="';
 $raw = 'alert(1) x="';
 $bare = '~\b(auth|emails)\.[a-z_.]+~';
 $base = ['errors' => [], 'old_input' => [], 'success_message' => '', 'error_message' => '', 'social_providers' => []];
-$modx = (object) ['resource' => (object) ['uri' => 'cargo/15'], 'config' => ['cultureKey' => 'en']];
+// Окно читает и плейсхолдеры (ключи доступа): без них - как старый pbAuth.
+$modx = new class {
+    public $resource;
+    public $config = ['cultureKey' => 'en'];
+
+    public function __construct()
+    {
+        $this->resource = (object) ['uri' => 'cargo/15'];
+    }
+
+    public function getPlaceholder(string $key)
+    {
+        return null;
+    }
+};
 
 foreach ($locales as $locale) {
     try {

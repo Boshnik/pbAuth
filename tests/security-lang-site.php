@@ -132,6 +132,7 @@ $fenom->addFunction('lang', static fn (array $params) => site_lang($params[0] ??
 $fenom->addModifier('lang', static fn ($key, array $params = []) => site_lang((string) $key, $params));
 $fenom->addModifier('config', static fn ($key = '') => ['site_name' => 'Site', 'site_url' => 'https://example.com/', 'emailsender' => 'no-reply@example.com'][$key] ?? '');
 $fenom->addModifier('lang_tag', static fn ($locale = '') => (string) $locale);
+$fenom->addModifier('asset', static fn ($path) => '/' . $path);
 $fenom->addFunction('route', static fn (array $params) => '/' . ($params[0] ?? ''));
 $fenom->addFunction('csrf_token', static fn () => 'token');
 

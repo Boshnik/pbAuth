@@ -127,6 +127,7 @@ $fenom = pbFenom::factory(new UxSiteProvider($app . 'elements/'), $cache, [
 $fenom->addProvider('file', new UxSiteProvider($app . 'elements/'));
 $fenom->addFunction('lang', static fn (array $params) => site_lang($params[0] ?? '', $params[1] ?? []));
 $fenom->addModifier('lang', static fn ($key, array $params = []) => site_lang((string) $key, $params));
+$fenom->addModifier('asset', static fn ($path) => '/' . $path);
 $fenom->addFunction('route', static fn (array $params) => '/' . ($params[0] ?? ''));
 $fenom->addFunction('csrf_token', static fn () => 'token');
 
