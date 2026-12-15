@@ -9,7 +9,8 @@ use Illuminate\Database\Capsule\Manager as DB;
  *
  * Здесь лежит служебное состояние pbAuth у пользователя: второй фактор,
  * закреплённая сессия, признак «вошёл только соцсетью», момент «выйти на
- * всех устройствах», отпечаток пароля, проверенного по базе утечек. Раньше
+ * всех устройствах», отпечаток пароля, проверенного по базе утечек,
+ * идентификатор пользователя для ключей доступа. Раньше
  * всё это жило в `modx_user_attributes.extended` под ключом `pbauth`, было видно в
  * менеджере и откатывалось сохранением давно открытой формы пользователя.
  * Переносит миграция `10000000000001_create_pba_user_state_table`.
@@ -338,6 +339,34 @@ class UserState
             'password_leak_fingerprint' => null,
             'password_leaked' => 0,
         ]);
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Ключи доступа                                                       */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * Идентификатор пользователя для WebAuthn (Support\Passkeys), base64url,
+     * или пустая строка. Без строки и без колонки — пусто.
+     */
+    public static function passkeyHandle(int $userId): string
+    {
+        return (string)(static::row($userId)['passkey_handle'] ?? '');
+    }
+
+    /**
+     * Записывает идентификатор, только если его ещё нет: из двух
+     * параллельных первых записей остаётся одна.
+     */
+    public static function claimPasskeyHandle(int $userId, string $handle): void
+    {
+        if ($userId <= 0 || $handle === '') {
+            return;
+        }
+
+        static::flush($userId);
+        static::query()->insertOrIgnore(['user_id' => $userId]);
+        static::query()->where('user_id', $userId)->whereNull('passkey_handle')->update(['passkey_handle' => $handle]);
     }
 
     /* ------------------------------------------------------------------ */
