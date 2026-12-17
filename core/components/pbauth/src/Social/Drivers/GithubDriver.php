@@ -12,6 +12,11 @@ class GithubDriver extends AbstractDriver
         return 'github';
     }
 
+    public function supportsPkce(): bool
+    {
+        return true;
+    }
+
     protected function authUrl(): string
     {
         return 'https://github.com/login/oauth/authorize';

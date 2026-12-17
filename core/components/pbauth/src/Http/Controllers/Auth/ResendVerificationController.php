@@ -72,16 +72,13 @@ class ResendVerificationController extends AuthController
      */
     protected function findPendingUser(string $email)
     {
-        $profile = $this->modx->getObject($this->profileClassKey, ['email' => $email]);
-        if (!$profile) {
+        $users = $this->profileUsers(['email' => $email]);
+        if (count($users) !== 1) {
             return null;
         }
 
-        $user = $profile->getOne('User');
-        if (!$user || $user->get('active')) {
-            return null;
-        }
+        $user = reset($users);
 
-        return $user;
+        return !$user->get('active') ? $user : null;
     }
 }

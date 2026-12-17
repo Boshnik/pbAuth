@@ -373,4 +373,23 @@ return [
     'passkey_login_expired' => 'Час на вхід вийшов. Спробуйте ще раз.',
     'security_method_passkey' => 'ключ доступу',
     'security_method_passkey_two_factor' => 'ключ доступу і код підтвердження',
+
+    // вихід і підтвердження пошти
+    'logout' => 'Вийти',
+    'verify_email_title' => 'Підтвердження пошти',
+    'verify_email_invalid' => 'Посилання для підтвердження недійсне або вже використане.',
+    'verify_email_confirm_subtitle' => 'Натисніть кнопку нижче, щоб підтвердити адресу пошти та увійти на сайт.',
+    'verify_email_confirm_submit' => 'Підтвердити пошту',
+    'verify_email_success' => 'Пошту підтверджено.',
+
+    // захист профілю, довірені пристрої та перейменування passkey
+    'impersonation_forbidden' => 'Ця дія недоступна в режимі входу під користувачем.',
+    'password_confirm_too_many' => 'Забагато невірних спроб введення пароля. Спробуйте пізніше.',
+    'security_trusted_remove_submit' => 'Видалити',
+    'security_trusted_removed' => 'Довірений пристрій видалено.',
+    'security_trusted_not_found' => 'Довірений пристрій не знайдено.',
+    'passkeys_rename_submit' => 'Перейменувати',
+    'passkeys_rename_prompt' => 'Нова назва ключа доступу',
+    'passkeys_renamed' => 'Назву ключа доступу оновлено.',
+    'passkeys_name_required' => 'Вкажіть назву ключа доступу.',
 ];

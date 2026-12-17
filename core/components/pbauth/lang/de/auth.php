@@ -373,4 +373,23 @@ return [
     'passkey_login_expired' => 'Die Zeit für die Anmeldung ist abgelaufen. Bitte versuchen Sie es erneut.',
     'security_method_passkey' => 'Passkey',
     'security_method_passkey_two_factor' => 'Passkey und Bestätigungscode',
+
+    // Abmeldung & E-Mail-Bestätigung
+    'logout' => 'Abmelden',
+    'verify_email_title' => 'E-Mail-Bestätigung',
+    'verify_email_invalid' => 'Der Bestätigungslink ist ungültig oder wurde bereits verwendet.',
+    'verify_email_confirm_subtitle' => 'Klicken Sie unten auf die Schaltfläche, um Ihre E-Mail-Adresse zu bestätigen und sich anzumelden.',
+    'verify_email_confirm_submit' => 'E-Mail bestätigen',
+    'verify_email_success' => 'E-Mail bestätigt.',
+
+    // Profilschutz, vertrauenswürdige Geräte & Passkey umbenennen
+    'impersonation_forbidden' => 'Diese Aktion ist im Modus „als Benutzer angemeldet“ nicht zulässig.',
+    'password_confirm_too_many' => 'Zu viele falsche Passwortversuche. Bitte versuchen Sie es später erneut.',
+    'security_trusted_remove_submit' => 'Entfernen',
+    'security_trusted_removed' => 'Vertrauenswürdiges Gerät entfernt.',
+    'security_trusted_not_found' => 'Vertrauenswürdiges Gerät nicht gefunden.',
+    'passkeys_rename_submit' => 'Umbenennen',
+    'passkeys_rename_prompt' => 'Neuer Name des Passkeys',
+    'passkeys_renamed' => 'Passkey umbenannt.',
+    'passkeys_name_required' => 'Geben Sie einen Namen für den Passkey ein.',
 ];

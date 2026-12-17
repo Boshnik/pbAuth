@@ -14,8 +14,8 @@
     {/if}
 
     <div class="form-group mb-3">
-        <label class="mb-2" for="email">{lang 'auth.field_email'}</label>
-        <input type="email" name="email" id="email" class="form-control{if $errors.email} is-invalid{/if}" value="{$old_input.email|escape}" placeholder="email@example.com" required>
+        <label class="mb-2" for="modal_forgot_email">{lang 'auth.field_email'}</label>
+        <input type="email" name="email" id="modal_forgot_email" class="form-control{if $errors.email} is-invalid{/if}" value="{$old_input.email|escape}" placeholder="email@example.com" autocomplete="email" required>
         <span class="invalid-feedback" data-error="email">{$errors.email|escape}</span>
     </div>
 

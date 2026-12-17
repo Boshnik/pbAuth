@@ -12,6 +12,11 @@ class YandexDriver extends AbstractDriver
         return 'yandex';
     }
 
+    public function supportsPkce(): bool
+    {
+        return true;
+    }
+
     protected function authUrl(): string
     {
         return 'https://oauth.yandex.ru/authorize';

@@ -23,13 +23,23 @@ class ChangePasswordController extends AuthController
 
     public function changePassword(Request $request)
     {
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
         $request->validate(Config::rules('change_password'));
+
+        if (!$this->passwordAttemptAllowed($this->modx->user)) {
+            return response()->error(lang('auth.password_confirm_too_many'), [], 429);
+        }
 
         // Текущий пароль сверяется до проверки нового по базе утечек: наружу
         // ходим, только когда всё остальное в форме верно.
         if (!$this->modx->user->passwordMatches((string)$request->old_password)) {
             return $this->oldPasswordError();
         }
+
+        $this->clearPasswordAttempts($this->modx->user);
 
         if ($leaked = $this->passwordLeakError((string)$request->password)) {
             return $leaked;

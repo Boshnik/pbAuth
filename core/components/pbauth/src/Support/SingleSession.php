@@ -103,22 +103,27 @@ class SingleSession
 
     protected static function kick(\modX $modx, $user): void
     {
-        static::endSiteSession($user);
+        static::endSiteSession($user, $modx);
 
         $_SESSION[static::KICKED] = true;
     }
 
     /**
      * Закрывает пользователю сессию сайта во всех контекстах, кроме `mgr`.
-     * Общая для «одного входа» и «выйти на всех устройствах».
+     * Общая для «одного входа», «выйти на всех устройствах» и имперсонации.
      *
      * Сняв последний контекст, MODX уничтожает сессию целиком
      * (modUser::endSession()) и удаляет её cookie — а с ней и флаг, по
      * которому страница входа объясняет, что произошло. Поэтому на месте
      * уничтоженной открывается новая пустая сессия: вызывающий кладёт в неё
      * свой флаг.
+     *
+     * Кроме токенов в `$_SESSION`, сбрасывается и `$modx->user` в памяти
+     * текущего запроса: иначе сниппеты и шаблоны, читающие `$modx->user->id`
+     * без проверки `isAuthenticated()`, до конца запроса видели бы выкинутого
+     * пользователя.
      */
-    public static function endSiteSession($user): void
+    public static function endSiteSession($user, ?\modX $modx = null): void
     {
         $wasActive = session_status() === PHP_SESSION_ACTIVE;
 
@@ -136,6 +141,21 @@ class SingleSession
         if ($wasActive && session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_id(session_create_id());
             session_start();
+        }
+
+        $modx = $modx ?? (($GLOBALS['modx'] ?? null) instanceof \modX ? $GLOBALS['modx'] : null);
+        if ($modx !== null && method_exists($modx, 'newObject')) {
+            $anonymous = $modx->newObject(\modUser::class);
+            if (is_object($anonymous)) {
+                $anonymous->fromArray([
+                    'id' => 0,
+                    'username' => method_exists($modx, 'getOption')
+                        ? (string)$modx->getOption('default_username', null, '(anonymous)')
+                        : '(anonymous)',
+                    'active' => 0,
+                ], '', true);
+                $modx->user = $anonymous;
+            }
         }
     }
 }

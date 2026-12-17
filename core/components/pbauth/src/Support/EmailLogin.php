@@ -420,12 +420,12 @@ class EmailLogin
     }
 
     /**
-     * Гасит все запросы пользователя. Сколько было. Возможность выключена —
-     * таблица не трогается.
+     * Гасит все запросы пользователя. Сколько было. При `$force = true`
+     * (удаление аккаунта) чистит таблицу, даже если возможность выключена.
      */
-    public static function forgetAll(int $userId): int
+    public static function forgetAll(int $userId, bool $force = false): int
     {
-        if ($userId <= 0 || !static::enabled()) {
+        if ($userId <= 0 || (!$force && !static::enabled())) {
             return 0;
         }
 

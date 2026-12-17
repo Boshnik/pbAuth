@@ -147,7 +147,7 @@ class Impersonation
             && $siteUserId === $record['user']
             && (int)$user->get('id') === $record['user']
         ) {
-            SingleSession::endSiteSession($user);
+            SingleSession::endSiteSession($user, $modx);
         }
 
         static::forget();

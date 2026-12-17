@@ -92,7 +92,7 @@ class PasswordLeakProvider extends pbFenom\Provider
 }
 
 $cache = sys_get_temp_dir() . '/pbauth-password-leak-' . getmypid() . '/';
-mkdir($cache, 0777, true);
+mkdir($cache, 0700, true);
 
 $fenom = pbFenom::factory(new PasswordLeakProvider($root . 'elements/'), $cache, [
     'auto_reload' => true,

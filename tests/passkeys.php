@@ -492,8 +492,8 @@ namespace {
     $hostCalls = substr_count($ctl, '$request->host()');
     check('домен запроса: host() только под method_exists, иначе http_host', $hostCalls === 1 && (bool)preg_match('~function requestHost\(Request \$request\): string\s*\{\s*if \(method_exists\(\$request, \'host\'\)\) \{\s*return \(string\)\$request->host\(\);\s*\}\s*return \(string\)\$this->modx->getOption\(\'http_host\', null, \'\'\);~', $ctl) && !str_contains($body($ctl, 'rpId') . $body($ctl, 'origins'), '$request->host('));
     $routes = $src('routes/auth.php');
-    foreach (['passkeyLoginOptions' => "'/login/passkey/options'", 'passkeyLogin' => "'/login/passkey'", 'passkeyRegisterOptions' => "'/profile/passkeys/options'", 'passkeyRegister' => "'/profile/passkeys'", 'passkeyDelete' => "'/profile/passkeys/delete'"] as $name => $uri) {
-        check("маршрут {$name}", (bool)preg_match('~Route::post\(' . preg_quote($uri, '~') . ', Controllers::action\(\'passkey\', \'\w+\'\)\)->name\(\'' . $name . '\'\)~', $routes));
+    foreach (['passkeyLoginOptions' => "'/login/passkey/options'", 'passkeyLogin' => "'/login/passkey'", 'passkeyRegisterOptions' => "'/profile/passkeys/options'", 'passkeyRegister' => "'/profile/passkeys'", 'passkeyRename' => "'/profile/passkeys/rename'", 'passkeyDelete' => "'/profile/passkeys/delete'"] as $name => $uri) {
+        check("маршрут {$name}", (bool)preg_match('~Route::post\(' . preg_quote($uri, '~') . ', Controllers::action\(\'passkey\', \'\w+\'\)\)(?:\s*->withoutMiddleware\([^)]+\))?\s*->name\(\'' . $name . '\'\)~', $routes));
     }
     $guest = substr($routes, (int)strpos($routes, "Route::middleware('guest')"), (int)strpos($routes, "Route::middleware('auth')") - (int)strpos($routes, "Route::middleware('guest')"));
     check('вход ключом — только гостю, профиль — вошедшему', str_contains($guest, 'passkeyLogin') && !str_contains($guest, 'passkeyRegister'));

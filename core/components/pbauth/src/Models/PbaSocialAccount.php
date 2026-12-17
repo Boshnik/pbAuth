@@ -14,6 +14,13 @@ class PbaSocialAccount extends BaseModel
 {
     protected $table = 'pba_social_accounts';
 
+    /**
+     * Запись в таблицу привязок происходит на каждом социальном входе и не
+     * меняет публичные страницы сайта — сбрасывать весь ResponseCache PageBlocks
+     * на каждый вход нельзя.
+     */
+    protected bool $flushesResponseCache = false;
+
     protected $fillable = [
         'user_id',
         'provider',

@@ -20,11 +20,22 @@ class AccountCleanup
             return;
         }
 
-        PbaSocialAccount::query()->where('user_id', $userId)->delete();
+        try {
+            PbaSocialAccount::query()->where('user_id', $userId)->delete();
+        } catch (\Throwable $e) {
+            if (isset($GLOBALS['modx']) && $GLOBALS['modx'] instanceof \modX) {
+                $GLOBALS['modx']->log(\modX::LOG_LEVEL_ERROR, "[pbAuth] Привязки соцсетей пользователя {$userId} не удалены: " . $e->getMessage());
+            }
+        }
+
         UserState::forget($userId);
         LoginLog::forget($userId);
         TrustedDevices::forgetAll($userId);
-        EmailLogin::forgetAll($userId);
+        EmailLogin::forgetAll($userId, true);
         Passkeys::forgetAll($userId);
+
+        if (defined('MODX_BASE_PATH')) {
+            Avatar::removeUserDir((string)Config::get('avatar_path', ''), $userId, MODX_BASE_PATH);
+        }
     }
 }

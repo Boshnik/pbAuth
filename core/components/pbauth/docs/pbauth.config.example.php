@@ -146,6 +146,11 @@ return [
     // 'two_factor_trust_for_required' => true,
     // 'two_factor_trust_cookie'       => 'pbauth_trusted_device',
 
+    // Предел неудачных попыток подтверждения текущим паролем в профиле
+    // (смена пароля, отключение 2FA, перевыпуск кодов, добавление passkey).
+    // 'confirm_password_attempts' => 10,
+    // 'confirm_password_lockout'  => 900,
+
     // Подмена контроллера: класс сайта наследует поставочный и переопределяет
     // нужные методы. Роуты компонента начинают вести в него сами.
     'controllers' => [

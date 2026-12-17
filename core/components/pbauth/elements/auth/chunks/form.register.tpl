@@ -22,7 +22,7 @@
 
     <div class="form-group mb-3">
         <label class="mb-2" for="email">{lang 'auth.field_email'}</label>
-        <input type="text" name="email" id="email" class="form-control{if $errors.email} is-invalid{/if}" value="{$old_input.email|escape}" required>
+        <input type="email" name="email" id="email" class="form-control{if $errors.email} is-invalid{/if}" value="{$old_input.email|escape}" autocomplete="email" required>
         <span class="invalid-feedback" data-error="email">{$errors.email|escape}</span>
     </div>
 

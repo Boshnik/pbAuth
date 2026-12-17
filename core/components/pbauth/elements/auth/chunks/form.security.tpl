@@ -65,6 +65,7 @@
                             <th scope="col">{lang 'auth.security_col_device'}</th>
                             <th scope="col">{lang 'auth.security_trusted_col_added'}</th>
                             <th scope="col">{lang 'auth.security_trusted_col_used'}</th>
+                            <th scope="col"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -73,6 +74,15 @@
                                 <td>{$device.device|escape}{if $device.current} <span class="badge text-bg-light">{lang 'auth.security_trusted_current'}</span>{/if}</td>
                                 <td class="text-nowrap">{$device.added|escape}</td>
                                 <td class="text-nowrap">{$device.used|escape}</td>
+                                <td class="text-end">
+                                    {if $device.id?}
+                                        <form action="{route 'removeTrustedDevice'}" method="post" pb-form class="m-0">
+                                            <input type="hidden" name="_token" value="{csrf_token}">
+                                            <input type="hidden" name="id" value="{$device.id|escape}">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">{lang 'auth.security_trusted_remove_submit'}</button>
+                                        </form>
+                                    {/if}
+                                </td>
                             </tr>
                         {/foreach}
                     </tbody>
@@ -120,8 +130,15 @@
                                 <td>{$passkey.name|escape}{if $passkey.synced} <span class="badge text-bg-light">{lang 'auth.passkeys_synced'}</span>{/if}</td>
                                 <td class="text-nowrap">{$passkey.added|escape}</td>
                                 <td class="text-nowrap">{if $passkey.used}{$passkey.used|escape}{else}{lang 'auth.passkeys_never_used'}{/if}</td>
-                                <td class="text-end">
-                                    <form action="{route 'passkeyDelete'}" method="post" data-passkey-delete
+                                <td class="text-end text-nowrap">
+                                    <form action="{route 'passkeyRename'}" method="post" data-passkey-rename class="d-inline"
+                                          data-prompt="{lang('auth.passkeys_rename_prompt')|escape}"
+                                          data-current="{$passkey.name|escape}">
+                                        <input type="hidden" name="_token" value="{csrf_token}">
+                                        <input type="hidden" name="id" value="{$passkey.id|escape}">
+                                        <button type="submit" class="btn btn-sm btn-outline-secondary">{lang 'auth.passkeys_rename_submit'}</button>
+                                    </form>
+                                    <form action="{route 'passkeyDelete'}" method="post" data-passkey-delete class="d-inline"
                                           data-confirm="{lang('auth.passkeys_delete_confirm', ['name' => $passkey.name])|escape}">
                                         <input type="hidden" name="_token" value="{csrf_token}">
                                         <input type="hidden" name="id" value="{$passkey.id|escape}">

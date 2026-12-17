@@ -104,16 +104,39 @@ class SecurityNotice
                 return false;
             }
 
-            $sent = Mail::to($email)
-                ->subject(lang("auth.security_subject_{$event}"))
-                ->view('file:auth/chunks/email.securityNotice', static::data($user, $event, $context))
-                ->send();
+            $data = static::data($user, $event, $context);
+            $subject = lang("auth.security_subject_{$event}");
+            $userId = (int)$user->get('id');
 
-            if (!$sent) {
-                static::log("[pbAuth] Письмо о событии {$event} пользователю " . (int)$user->get('id') . ' не ушло');
+            $deliver = static function () use ($email, $data, $subject, $event, $userId): bool {
+                try {
+                    $mail = Mail::to($email, (string)($data['username'] ?? ''))
+                        ->subject($subject)
+                        ->view('file:auth/chunks/email.securityNotice', $data);
+                    if (method_exists($mail, 'context')) {
+                        $mail->context('pbauth.security_' . $event);
+                    }
+                    $sent = $mail->send();
+
+                    if (!$sent) {
+                        static::log("[pbAuth] Письмо о событии {$event} пользователю {$userId} не ушло");
+                    }
+
+                    return (bool)$sent;
+                } catch (\Throwable $e) {
+                    static::log("[pbAuth] Письмо о событии {$event} пользователю {$userId}: " . $e->getMessage());
+
+                    return false;
+                }
+            };
+
+            if (function_exists('fastcgi_finish_request')) {
+                AfterResponse::run($deliver);
+
+                return true;
             }
 
-            return (bool)$sent;
+            return $deliver();
         } catch (\Throwable $e) {
             static::log("[pbAuth] Письмо о событии {$event} пользователю " . (int)($user->id ?? 0) . ': ' . $e->getMessage());
 

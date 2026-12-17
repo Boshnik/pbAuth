@@ -84,7 +84,7 @@ $login = $read('Login');
 
 check('authenticate() не открывает сессию без проверки', (bool) preg_match('/function authenticate\(\$user(?:, \?array \$attributes = null)?\): void\s*\{\s*if \(\$this->loginDenial\(\$user\) !== null\)/', $auth));
 check('verifyEmail() проверяет блокировку', str_contains($auth, '$this->loginDenial($user, false) !== null'));
-check('signIn() соцсети проверяет доступ до 2FA', (bool) preg_match('/function signIn\([^)]*\)\s*\{\s*if \(\$denial = \$this->loginDenial\(\$user\)\)/', $social));
+check('signIn() соцсети проверяет доступ до 2FA', (bool) preg_match('/function signIn\([^)]*\)\s*\{.*?if \(\$denial = \$this->loginDenial\(\$user\)\).*?requiresTwoFactor\(\$user\)/s', $social));
 check('второй фактор проверяет доступ', str_contains($twoFactor, '$denial = $this->loginDenial($user)'));
 check('вход менеджера под пользователем — общая проверка', str_contains($impersonate, '$this->loginDenial($target) !== null'));
 
@@ -95,15 +95,15 @@ check('сброс: токен гасится до входа', strpos($reset, "s
 check('сброс: второй фактор не обходится', str_contains($reset, '$this->beginTwoFactor($user'));
 check('сброс: сессия закрепляется', str_contains($reset, 'SingleSession::claim($user);'));
 
-// Счёт вынесен в codeAttemptAllowed(): им же пользуется подтверждение кодом
-// в профиле (выключение и перевыпуск кодов), см. tests/two-factor-confirm.php.
-preg_match('~function codeAttemptAllowed\(.*?\n    }\n~s', $twoFactor, $attemptM);
+// Счёт вынесен в AuthController::codeAttemptAllowed(): им же пользуются
+// подтверждение кодом в профиле и PasskeyController.
+preg_match('~function codeAttemptAllowed\(.*?\n    }\n~s', $auth, $attemptM);
 preg_match('~public function verify\(.*?\n    }\n~s', $twoFactor, $verifyM);
 $attempt = $attemptM[0] ?? '';
 $verifyBody = $verifyM[0] ?? '';
-check('2FA: счётчик по пользователю через RateLimiter', str_contains($attempt, 'RateLimiter::tooManyAttempts($key, $maxAttempts)') && str_contains($attempt, 'static::attemptsKey($user)'));
+check('2FA: счётчик по пользователю через RateLimiter', str_contains($attempt, 'RateLimiter::tooManyAttempts($key, $maxAttempts)') && str_contains($attempt, "'pbauth_2fa:'"));
 check('2FA: попытка засчитывается до сверки кода', str_contains($attempt, 'RateLimiter::hit(') && strpos($verifyBody, 'codeAttemptAllowed($user)') !== false && strpos($verifyBody, 'codeAttemptAllowed($user)') < strpos($verifyBody, 'TwoFactor::verify'));
-check('2FA: верный код сбрасывает счётчик', str_contains($verifyBody, 'RateLimiter::clear(static::attemptsKey($user));'));
+check('2FA: верный код сбрасывает счётчик', str_contains($verifyBody, '$this->clearCodeAttempts($user);'));
 check('2FA: счётчика в сессии больше нет', !str_contains($twoFactor, "['attempts']"));
 check('вход с 2FA: блокировка до пароля', strpos($login, '$this->checkIsBlocked($user)') < strpos($login, '->passwordMatches('));
 preg_match('~function concealedDenial\(.*?\n    }\n~s', $login, $concealM);

@@ -12,9 +12,33 @@ namespace Boshnik\PbAuth\Social;
  */
 abstract class AbstractDriver implements SocialDriver
 {
+    /** Одноразовый `code_verifier` для PKCE (S256), если драйвер его поддерживает. */
+    protected string $pkceVerifier = '';
+
     public function __construct(
         protected array $config = []
     ) {
+    }
+
+    /** Поддерживает ли провайдер PKCE (RFC 7636, метод S256). */
+    public function supportsPkce(): bool
+    {
+        return false;
+    }
+
+    public function setPkceVerifier(string $verifier): void
+    {
+        $this->pkceVerifier = $verifier;
+    }
+
+    public static function generateCodeVerifier(): string
+    {
+        return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    }
+
+    public static function codeChallenge(string $verifier): string
+    {
+        return rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
     }
 
     abstract protected function authUrl(): string;
@@ -51,13 +75,20 @@ abstract class AbstractDriver implements SocialDriver
 
     public function redirectUrl(string $redirectUri, string $state): string
     {
-        return $this->authUrl() . '?' . http_build_query(array_merge([
+        $params = array_merge([
             'client_id' => $this->config['client_id'] ?? '',
             'redirect_uri' => $redirectUri,
             'response_type' => 'code',
             'scope' => $this->scope(),
             'state' => $state,
-        ], $this->authParams()));
+        ], $this->authParams());
+
+        if ($this->pkceVerifier !== '' && $this->supportsPkce()) {
+            $params['code_challenge'] = static::codeChallenge($this->pkceVerifier);
+            $params['code_challenge_method'] = 'S256';
+        }
+
+        return $this->authUrl() . '?' . http_build_query($params);
     }
 
     public function user(array $request, string $redirectUri): ?SocialUser
@@ -82,13 +113,19 @@ abstract class AbstractDriver implements SocialDriver
 
     protected function exchangeCode(string $code, string $redirectUri): array
     {
-        return $this->post($this->tokenUrl(), [
+        $payload = [
             'grant_type' => 'authorization_code',
             'code' => $code,
             'client_id' => $this->config['client_id'] ?? '',
             'client_secret' => $this->config['client_secret'] ?? '',
             'redirect_uri' => $redirectUri,
-        ]);
+        ];
+
+        if ($this->pkceVerifier !== '' && $this->supportsPkce()) {
+            $payload['code_verifier'] = $this->pkceVerifier;
+        }
+
+        return $this->post($this->tokenUrl(), $payload);
     }
 
     protected function fetchUser(array $token): ?array
@@ -133,7 +170,10 @@ abstract class AbstractDriver implements SocialDriver
         curl_close($ch);
 
         if ($body === false || $status >= 400) {
-            $this->log("запрос к {$url} не удался: HTTP {$status} {$error} {$body}");
+            // Обрезаем query string: часть провайдеров (Mail.ru и др.) принимает
+            // access_token в URL, и он не должен утекать в журнал ошибок.
+            $safeUrl = (string)strtok($url, '?');
+            $this->log("запрос к {$safeUrl} не удался: HTTP {$status} {$error} {$body}");
 
             return null;
         }

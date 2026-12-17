@@ -44,6 +44,17 @@ class Dispatcher
     /** Менеджер вернулся в админку с плашки на сайте. */
     public const IMPERSONATE_STOPPED = 'pbAuthImpersonateStopped';
 
+    /** Пользователь закрыл все остальные сессии. */
+    public const LOGOUT_EVERYWHERE = 'pbAuthLogoutEverywhere';
+
+    /** Доверенное устройство добавлено или доверенные устройства забыты. */
+    public const TRUSTED_DEVICE_ADDED = 'pbAuthTrustedDeviceAdded';
+    public const TRUSTED_DEVICES_FORGOTTEN = 'pbAuthTrustedDevicesForgotten';
+
+    /** Ключ доступа (passkey) добавлен или удалён. */
+    public const PASSKEY_ADDED = 'pbAuthPasskeyAdded';
+    public const PASSKEY_REMOVED = 'pbAuthPasskeyRemoved';
+
     protected static ?self $instance = null;
 
     protected array $listeners = [];
@@ -110,6 +121,9 @@ class Dispatcher
     protected function call($listener, string $event, array $params)
     {
         if (is_string($listener)) {
+            if (is_callable($listener)) {
+                return $listener($params, $event);
+            }
             if (!class_exists($listener)) {
                 $this->log("[pbAuth] Класс слушателя не найден: {$listener}");
                 return null;

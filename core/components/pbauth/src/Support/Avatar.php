@@ -19,7 +19,8 @@ class Avatar
     /** Больше — не аватар; и раскодировать такое GD — сотни мегабайт памяти. */
     public const MAX_PIXELS = 16777216;
 
-    public const TIMEOUT = 10;
+    public const TIMEOUT = 5;
+    public const MAX_REDIRECTS = 3;
 
     public const TYPES = [
         'image/jpeg' => 'jpg',
@@ -107,6 +108,45 @@ class Avatar
         $path = static::removablePath($photo, $template, $userId, $basePath);
 
         return $path !== null && @unlink($path);
+    }
+
+    /**
+     * Удаляет каталог аватаров пользователя целиком (при удалении аккаунта).
+     * Только если шаблон содержит `:user_id` и каталог лежит внутри корня сайта.
+     */
+    public static function removeUserDir(string $template, int $userId, string $basePath): bool
+    {
+        $dir = static::userDir($template, $userId);
+        if ($dir === '' || $basePath === '') {
+            return false;
+        }
+
+        $base = rtrim($basePath, '/') . '/';
+        $realBase = realpath($base);
+        $realDir = realpath($base . $dir);
+
+        if ($realBase === false || $realDir === false || !is_dir($realDir) || $realDir === $realBase) {
+            return false;
+        }
+
+        if (strpos($realDir, $realBase . DIRECTORY_SEPARATOR) !== 0) {
+            return false;
+        }
+
+        $items = @scandir($realDir);
+        if (is_array($items)) {
+            foreach ($items as $item) {
+                if ($item === '.' || $item === '..') {
+                    continue;
+                }
+                $entry = $realDir . DIRECTORY_SEPARATOR . $item;
+                if (is_file($entry) || is_link($entry)) {
+                    @unlink($entry);
+                }
+            }
+        }
+
+        return @rmdir($realDir);
     }
 
     /**
@@ -207,8 +247,20 @@ class Avatar
     }
 
     /**
+     * Является ли IP публичным (не loopback, не частная сеть, не link-local).
+     */
+    public static function isPublicIp(string $ip): bool
+    {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    /**
      * Тело ответа или пустая строка. Чтение обрывается, едва тело перерастёт
      * MAX_BYTES, — не после того, как скачано всё.
+     *
+     * Каждый переход (до MAX_REDIRECTS) проверяется вручную: только https и
+     * только публичный IP, закрепляемый через CURLOPT_RESOLVE (защита от SSRF
+     * и DNS rebinding).
      */
     protected static function fetch(string $url): string
     {
@@ -216,42 +268,113 @@ class Avatar
             return '';
         }
 
-        $body = '';
-        $ch = curl_init($url);
+        $current = $url;
+        for ($hop = 0; $hop <= static::MAX_REDIRECTS; $hop++) {
+            if (!static::isHttps($current)) {
+                return '';
+            }
 
-        $options = [
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_MAXREDIRS => 3,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_TIMEOUT => static::TIMEOUT,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_USERAGENT => 'pbAuth avatar',
-            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
-                if (strlen($body) + strlen($chunk) > static::MAX_BYTES) {
-                    return 0;
-                }
-                $body .= $chunk;
+            $parts = parse_url($current);
+            $host = strtolower((string)($parts['host'] ?? ''));
+            $port = isset($parts['port']) ? (int)$parts['port'] : 443;
+            $ip = static::resolvePublicIp($host);
+            if ($ip === null) {
+                return '';
+            }
 
-                return strlen($chunk);
-            },
-        ];
+            $body = '';
+            $ch = curl_init($current);
 
-        if (defined('CURLOPT_PROTOCOLS_STR')) {
-            $options[CURLOPT_PROTOCOLS_STR] = 'https';
-            $options[CURLOPT_REDIR_PROTOCOLS_STR] = 'https';
-        } else {
-            $options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
-            $options[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTPS;
+            $options = [
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT => static::TIMEOUT,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_USERAGENT => 'pbAuth avatar',
+                CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"],
+                CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
+                    if (strlen($body) + strlen($chunk) > static::MAX_BYTES) {
+                        return 0;
+                    }
+                    $body .= $chunk;
+
+                    return strlen($chunk);
+                },
+            ];
+
+            if (defined('CURLOPT_PROTOCOLS_STR')) {
+                $options[CURLOPT_PROTOCOLS_STR] = 'https';
+            } else {
+                $options[CURLOPT_PROTOCOLS] = CURLPROTO_HTTPS;
+            }
+
+            curl_setopt_array($ch, $options);
+
+            $ok = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $location = (string)curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+            curl_close($ch);
+
+            if ($ok === false) {
+                return '';
+            }
+
+            if ($code >= 300 && $code < 400 && $location !== '') {
+                $current = $location;
+                continue;
+            }
+
+            return $code >= 200 && $code < 300 ? $body : '';
         }
 
-        curl_setopt_array($ch, $options);
+        return '';
+    }
 
-        $ok = curl_exec($ch);
-        $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
+    /**
+     * Разрешает хост в публичный IP. Если хотя бы один из адресов хоста
+     * частный или зарезервированный, хост отклоняется целиком.
+     */
+    protected static function resolvePublicIp(string $host): ?string
+    {
+        if ($host === '') {
+            return null;
+        }
 
-        return $ok !== false && $code >= 200 && $code < 300 ? $body : '';
+        $bare = trim($host, '[]');
+        if (filter_var($bare, FILTER_VALIDATE_IP) !== false) {
+            return static::isPublicIp($bare) ? $bare : null;
+        }
+
+        $ips = [];
+        $records = function_exists('dns_get_record') ? @dns_get_record($host, DNS_A | DNS_AAAA) : false;
+        if (is_array($records)) {
+            foreach ($records as $record) {
+                $addr = (string)($record['ip'] ?? $record['ipv6'] ?? '');
+                if ($addr !== '') {
+                    $ips[] = $addr;
+                }
+            }
+        }
+
+        if ($ips === []) {
+            $v4 = @gethostbynamel($host);
+            if (is_array($v4)) {
+                $ips = $v4;
+            }
+        }
+
+        if ($ips === []) {
+            return null;
+        }
+
+        foreach ($ips as $ip) {
+            if (!static::isPublicIp($ip)) {
+                return null;
+            }
+        }
+
+        return $ips[0];
     }
 
     /**

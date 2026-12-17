@@ -33,6 +33,7 @@ return [
         'two_factor' => 'form.twoFactor',
         'security' => 'form.security',
         'social_email' => 'form.socialEmail',
+        'verify_email' => 'form.verifyEmail',
         'profile' => 'form.profile',
     ],
 
@@ -80,6 +81,10 @@ return [
         'email_login_confirm' => [
             'token' => 'required|string|max:64',
         ],
+        // Кнопка «Подтвердить почту» на странице ссылки из письма.
+        'verify_email_confirm' => [
+            'token' => 'required|string|max:64',
+        ],
         'reset_password' => [
             'honeypot' => 'empty|exclude',
             'token' => 'required|string',
@@ -121,6 +126,13 @@ return [
             'attestationObject' => 'required|string|max:65536',
         ],
         'passkey_delete' => [
+            'id' => 'required|integer',
+        ],
+        'passkey_rename' => [
+            'id' => 'required|integer',
+            'name' => 'required|string|max:64',
+        ],
+        'trusted_device_delete' => [
             'id' => 'required|integer',
         ],
         // Ответ браузера на вход ключом, base64url. `userHandle` обязателен:
@@ -363,6 +375,12 @@ return [
     // блокируется, писем нет. Работает только вместе с `password_leak_check`.
     'password_leak_check_on_login' => false,
 
+    // Предел неудачных попыток подтверждения текущим паролем в профиле
+    // (смена пароля, отключение 2FA, перевыпуск кодов, добавление passkey).
+    // 0 — без ограничения.
+    'confirm_password_attempts' => 10,
+    'confirm_password_lockout' => 900,
+
     // Двухфакторная проверка. Выключатель убирает раздел из профиля и снимает
     // требование кода при входе — уже подключённые секреты при этом сохраняются.
     'two_factor_enabled' => true,
@@ -468,5 +486,10 @@ return [
         Dispatcher::SOCIAL_UNLINKED => [],
         Dispatcher::AFTER_IMPERSONATE => [],
         Dispatcher::IMPERSONATE_STOPPED => [],
+        Dispatcher::LOGOUT_EVERYWHERE => [],
+        Dispatcher::TRUSTED_DEVICE_ADDED => [],
+        Dispatcher::TRUSTED_DEVICES_FORGOTTEN => [],
+        Dispatcher::PASSKEY_ADDED => [],
+        Dispatcher::PASSKEY_REMOVED => [],
     ],
 ];

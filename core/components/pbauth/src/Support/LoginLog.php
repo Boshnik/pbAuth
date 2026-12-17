@@ -85,6 +85,10 @@ class LoginLog
             static::METHOD_PASSKEY => static::METHOD_PASSKEY_TWO_FACTOR,
         ];
 
+        if (str_starts_with($first, static::METHOD_SOCIAL)) {
+            return $first;
+        }
+
         return $map[$first] ?? static::METHOD_TWO_FACTOR;
     }
 
@@ -215,12 +219,18 @@ class LoginLog
             return [];
         }
 
-        $rows = static::query()
-            ->where('user_id', $userId)
-            ->orderBy('created_at', 'desc')
-            ->orderBy('id', 'desc')
-            ->limit(max(1, $limit))
-            ->get();
+        try {
+            $rows = static::query()
+                ->where('user_id', $userId)
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->limit(max(1, $limit))
+                ->get();
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Журнал входов пользователя {$userId} не прочитан: " . $e->getMessage());
+
+            return [];
+        }
 
         $result = [];
         foreach ($rows as $row) {
@@ -235,8 +245,14 @@ class LoginLog
      */
     public static function forget(int $userId): void
     {
-        if ($userId > 0) {
+        if ($userId <= 0) {
+            return;
+        }
+
+        try {
             static::query()->where('user_id', $userId)->delete();
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Журнал входов пользователя {$userId} не удалён: " . $e->getMessage());
         }
     }
 

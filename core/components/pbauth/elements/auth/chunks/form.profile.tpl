@@ -5,7 +5,6 @@
 {set $avatar = $photo ?: $modx->user->getGravatar()}
 <form action="{route 'updateProfile'}" method="post" class="border rounded-4 p-5" id="auth-profile" enctype="multipart/form-data" pb-form data-noclear>
     <input type="hidden" name="_token" value="{csrf_token}">
-    <input type="hidden" name="honeypot" value="">
     {* Намерение, а не путь. Прежде сюда печатался текущий путь к аватару, и
        «Удалить» его обнуляло, - значит путь можно было и подменить присланным,
        а `fromArray()` писал присланное в профиль. Теперь поле отвечает на один

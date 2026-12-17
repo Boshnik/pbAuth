@@ -31,10 +31,12 @@ class FacebookDriver extends AbstractDriver
 
     protected function fetchUser(array $token): ?array
     {
-        return $this->get($this->userUrl() . '?' . http_build_query([
-            'fields' => 'id,name,email,picture.type(large)',
-            'access_token' => $token['access_token'],
-        ]));
+        return $this->get(
+            $this->userUrl() . '?' . http_build_query([
+                'fields' => 'id,name,email,picture.type(large)',
+            ]),
+            ['Authorization: Bearer ' . $token['access_token']]
+        );
     }
 
     /**

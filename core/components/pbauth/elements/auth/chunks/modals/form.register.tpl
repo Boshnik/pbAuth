@@ -1,6 +1,7 @@
 <form class="border rounded-4 p-5" action="{route 'register'}" method="post" pb-form>
     <input type="hidden" name="_token" value="{csrf_token}">
     <input type="hidden" name="honeypot" value="">
+    <input type="hidden" name="g-recaptcha-response" data-action="register" data-key="{'pbauth_recaptcha_public_key'|config}" value="">
 
     <h3 class="text-center">{lang 'auth.form_register_title'}</h3>
     <p class="text-center px-5">{lang 'auth.form_register_subtitle'}</p>
@@ -14,26 +15,26 @@
     {/if}
 
     <div class="form-group mb-3">
-        <label class="mb-2" for="username">{lang 'auth.field_username'}</label>
-        <input type="text" name="username" id="username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" required>
+        <label class="mb-2" for="modal_register_username">{lang 'auth.field_username'}</label>
+        <input type="text" name="username" id="modal_register_username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" autocomplete="username" required>
         <span class="invalid-feedback" data-error="username">{$errors.username|escape}</span>
     </div>
 
     <div class="form-group mb-3">
-        <label class="mb-2" for="email">{lang 'auth.field_email'}</label>
-        <input type="text" name="email" id="email" class="form-control{if $errors.email} is-invalid{/if}" value="{$old_input.email|escape}" required>
+        <label class="mb-2" for="modal_register_email">{lang 'auth.field_email'}</label>
+        <input type="email" name="email" id="modal_register_email" class="form-control{if $errors.email} is-invalid{/if}" value="{$old_input.email|escape}" autocomplete="email" required>
         <span class="invalid-feedback" data-error="email">{$errors.email|escape}</span>
     </div>
 
     <div class="form-group mb-3">
-        <label class="mb-2" for="password">{lang 'auth.field_password'}</label>
-        <input type="password" name="password" id="password" class="form-control{if $errors.password} is-invalid{/if}" required>
+        <label class="mb-2" for="modal_register_password">{lang 'auth.field_password'}</label>
+        <input type="password" name="password" id="modal_register_password" class="form-control{if $errors.password} is-invalid{/if}" autocomplete="new-password" required>
         <span class="invalid-feedback" data-error="password">{$errors.password|escape}</span>
     </div>
 
     <div class="form-group mb-3">
-        <label class="mb-2" for="password_confirmation">{lang 'auth.field_confirm_password'}</label>
-        <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" required>
+        <label class="mb-2" for="modal_register_password_confirmation">{lang 'auth.field_confirm_password'}</label>
+        <input type="password" name="password_confirmation" id="modal_register_password_confirmation" class="form-control" autocomplete="new-password" required>
         <span class="invalid-feedback" data-error="password_confirmation"></span>
     </div>
 

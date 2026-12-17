@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{('cultureKey'|config ?: 'en')|escape}">
 <head>
     <title>{$title|escape} | {'site_name'|config}</title>
     <meta charset="{'modx_charset'|config}">
@@ -8,12 +8,12 @@
     <base href="{'site_url'|config}"/>
 
     {*bootstrap*}
-    <link href="//cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script async src="//cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script async src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-    {*ReCAPTCHA*}
+    {*ReCAPTCHA: нужен только на странице регистрации*}
     {set $captcha_public_key = 'pbauth_recaptcha_public_key'|config}
-    {if $captcha_public_key}
+    {if $captcha_public_key && $form == 'form.register'}
         <script src="https://www.google.com/recaptcha/api.js?render={$captcha_public_key|escape}"></script>
     {/if}
 </head>

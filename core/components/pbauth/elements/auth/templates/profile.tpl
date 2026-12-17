@@ -21,7 +21,10 @@
                     </li>
                 {/if}
                 <li class="list-group-item">
-                    <a href="{route 'logout'}" class="nav-link text-danger">Logout</a>
+                    <form action="{route 'logout'}" method="post" class="m-0">
+                        <input type="hidden" name="_token" value="{csrf_token}">
+                        <button type="submit" class="nav-link text-danger btn btn-link p-0 border-0">{lang 'auth.logout'}</button>
+                    </form>
                 </li>
             </ul>
         </div>

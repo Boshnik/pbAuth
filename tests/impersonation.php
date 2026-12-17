@@ -201,7 +201,7 @@ echo PHP_EOL, '--- Возврат в админку: маршрут и наст�
 
 $root = __DIR__ . '/../core/components/pbauth/';
 $routes = (string)file_get_contents($root . 'routes/impersonate.php');
-check('POST /impersonate/stop с именем impersonateStop', (bool)preg_match("~Route::post\\('/impersonate/stop',\\s*Controllers::action\\('impersonate',\\s*'stop'\\)\\)\\s*->name\\('impersonateStop'\\)~", $routes));
+check('POST /impersonate/stop с именем impersonateStop', (bool)preg_match("~Route::post\\('/impersonate/stop',\\s*Controllers::action\\('impersonate',\\s*'stop'\\)\\)(?:\\s*->withoutMiddleware\\([^)]+\\))?\\s*->name\\('impersonateStop'\\)~", $routes));
 check('без middleware: права проверяет контроллер', !str_contains($routes, "middleware('auth')"));
 
 $defaults = include $root . 'config/defaults.php';

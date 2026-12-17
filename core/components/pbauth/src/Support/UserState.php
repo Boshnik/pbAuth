@@ -36,18 +36,33 @@ class UserState
     /** @var array<int, array|false> строка или false — строки нет */
     protected static $rows = [];
 
+    /** Таблица недоступна (миграция не прошла) — избегаем лишних обращений. */
+    protected static bool $unavailable = false;
+
+    public static function available(): bool
+    {
+        return !static::$unavailable;
+    }
+
     /**
      * Строка состояния или null, если её нет.
      */
     public static function row(int $userId): ?array
     {
-        if ($userId <= 0) {
+        if ($userId <= 0 || static::$unavailable) {
             return null;
         }
 
         if (!array_key_exists($userId, static::$rows)) {
-            $row = static::query()->where('user_id', $userId)->first();
-            static::$rows[$userId] = $row ? (array)$row : false;
+            try {
+                $row = static::query()->where('user_id', $userId)->first();
+                static::$rows[$userId] = $row ? (array)$row : false;
+            } catch (\Throwable $e) {
+                static::$unavailable = true;
+                static::log("[pbAuth] Состояние пользователя {$userId} не прочитано: " . $e->getMessage());
+
+                return null;
+            }
         }
 
         return static::$rows[$userId] ?: null;
@@ -60,6 +75,7 @@ class UserState
     {
         if ($userId === null) {
             static::$rows = [];
+            static::$unavailable = false;
 
             return;
         }
@@ -267,9 +283,15 @@ class UserState
             return null;
         }
 
-        $row = static::query()->where('pending_email_token', $tokenHash)->first();
+        try {
+            $row = static::query()->where('pending_email_token', $tokenHash)->first();
 
-        return $row ? (array)$row : null;
+            return $row ? (array)$row : null;
+        } catch (\Throwable $e) {
+            static::log('[pbAuth] Запрос смены почты не прочитан: ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /**
@@ -379,7 +401,11 @@ class UserState
         static::flush($userId);
 
         if ($userId > 0) {
-            static::query()->where('user_id', $userId)->delete();
+            try {
+                static::query()->where('user_id', $userId)->delete();
+            } catch (\Throwable $e) {
+                static::log("[pbAuth] Состояние пользователя {$userId} не удалено: " . $e->getMessage());
+            }
         }
     }
 
@@ -396,8 +422,7 @@ class UserState
     }
 
     /**
-     * Строка создаётся при первой записи. `insertOrIgnore` — чтобы два
-     * параллельных первых входа не уронили друг друга дублем ключа.
+     * Строка создаётся или обновляется одним запросом (`upsert`).
      */
     protected static function update(int $userId, array $values): void
     {
@@ -406,8 +431,24 @@ class UserState
         }
 
         static::flush($userId);
-        static::query()->insertOrIgnore(['user_id' => $userId]);
-        static::query()->where('user_id', $userId)->update($values);
+
+        try {
+            $query = static::query();
+            if (method_exists($query, 'upsert')) {
+                $query->upsert(
+                    [array_merge(['user_id' => $userId], $values)],
+                    ['user_id'],
+                    array_keys($values)
+                );
+
+                return;
+            }
+
+            $query->insertOrIgnore(['user_id' => $userId]);
+            static::query()->where('user_id', $userId)->update($values);
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Состояние пользователя {$userId} не записано: " . $e->getMessage());
+        }
     }
 
     /**
@@ -421,11 +462,23 @@ class UserState
         }
 
         static::flush($userId);
-        static::query()->where('user_id', $userId)->update($values);
+
+        try {
+            static::query()->where('user_id', $userId)->update($values);
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Состояние пользователя {$userId} не обновлено: " . $e->getMessage());
+        }
     }
 
     protected static function query()
     {
         return DB::table(static::TABLE);
+    }
+
+    protected static function log(string $message): void
+    {
+        if (isset($GLOBALS['modx']) && $GLOBALS['modx'] instanceof \modX) {
+            $GLOBALS['modx']->log(\modX::LOG_LEVEL_ERROR, $message);
+        }
     }
 }

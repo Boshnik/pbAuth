@@ -3,8 +3,10 @@
 namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PageBlocks\Support\RateLimiter;
+use Boshnik\PageBlocks\Support\ResponseCache;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\AfterResponse;
@@ -53,7 +55,7 @@ class AuthController extends Controller
         $this->modx->lexicon->load('core:user');
     }
 
-    public function getProccesorPath(string $name): string
+    public function getProcessorPath(string $name): string
     {
         $map = [
             'login' => 'Security/Login',
@@ -61,6 +63,12 @@ class AuthController extends Controller
         ];
 
         return $map[$name] ?? '';
+    }
+
+    /** @deprecated Используйте getProcessorPath(). Оставлен для совместимости. */
+    public function getProccesorPath(string $name): string
+    {
+        return $this->getProcessorPath($name);
     }
 
     /**
@@ -84,7 +92,7 @@ class AuthController extends Controller
         // «Безопасности»; скрипт у них общий.
         $data['passkeys_available'] = Passkeys::enabled();
         if ($data['passkeys_available']) {
-            $data['passkeys_script'] = $this->modx->getOption('assets_url', null, '/assets/') . 'components/pbauth/js/passkeys.js';
+            $data['passkeys_script'] = Passkeys::scriptUrl($this->modx);
         }
 
         if (!empty($_SESSION[SingleSession::KICKED])) {
@@ -110,11 +118,23 @@ class AuthController extends Controller
         // (`auth/chunks/impersonate.banner`), данные ей приносит страница.
         $data['impersonation'] = Impersonation::status($this->modx);
 
+        // Страницы аутентификации и профиля не должны кешироваться ни
+        // ResponseCache PageBlocks, ни прокси/CDN, ни bfcache браузера: они
+        // несут токены, flash-сообщения, секрет 2FA и журнал входов.
+        if (class_exists(ResponseCache::class)) {
+            ResponseCache::bypass();
+        }
+
         // Обычно хватает двух обёрток на все страницы, но отдельной странице
         // можно назначить свою: `views.two_factor` перебивает `views.profile`.
         $template = Config::get("views.$action") ?: Config::get("views.$view");
+        $response = view($template, $data);
 
-        return view($template, $data);
+        if (is_object($response) && method_exists($response, 'withHeaders')) {
+            $response->withHeaders(['Cache-Control' => 'no-store, private']);
+        }
+
+        return $response;
     }
 
     /**
@@ -347,6 +367,8 @@ class AuthController extends Controller
 
         if (!$this->keepSessionExempt) {
             Impersonation::forget();
+            $this->regenerateSession();
+            $this->resetFailedLogins($user);
         }
 
         if ($attributes === null) {
@@ -375,6 +397,137 @@ class AuthController extends Controller
 
         SingleSession::claim($user);
         LogoutEverywhere::stamp((int)$user->get('id'));
+    }
+
+    /**
+     * Перевыпускает идентификатор PHP-сессии при входе (защита от Session Fixation).
+     * Данные `$_SESSION` (включая контекст `mgr`, если он открыт) сохраняются.
+     */
+    protected function regenerateSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+            @session_regenerate_id(true);
+        }
+    }
+
+    /**
+     * Обнуляет счётчик неудачных попыток входа: процессор MODX делает это сам,
+     * а на входах мимо процессора (2FA, соцсеть, письмо, passkey) — мы.
+     */
+    protected function resetFailedLogins($user): void
+    {
+        $profile = $user ? $user->getOne('Profile') : null;
+        if ($profile && (int)$profile->get('failedlogincount') > 0) {
+            $profile->set('failedlogincount', 0);
+            $profile->save();
+        }
+    }
+
+    /**
+     * Вошедший на сайт в текущем контексте — и только он (`$modx->user` на
+     * фронте может подставить менеджера из `mgr`).
+     */
+    protected function currentSiteUser()
+    {
+        $user = $this->modx->user ?? null;
+        if (!$user || empty($user->id)) {
+            return null;
+        }
+
+        $context = $this->modx->context->key ?: 'web';
+
+        return $user->isAuthenticated($context) ? $user : null;
+    }
+
+    /**
+     * Пользователи профилей под условием, не больше двух: третий ничего не
+     * меняет — двоих уже достаточно, чтобы признать значение неоднозначным.
+     * Профили без пользователя (осиротевшие) пропускаются.
+     */
+    protected function profileUsers(array $where): array
+    {
+        $users = [];
+
+        foreach ($this->modx->getIterator($this->profileClassKey, $where) as $profile) {
+            $user = $profile->getOne('User');
+            if ($user) {
+                $users[(int)$user->get('id')] = $user;
+            }
+
+            if (count($users) > 1) {
+                break;
+            }
+        }
+
+        return $users;
+    }
+
+    /**
+     * Адрес возврата из запроса (`login_redirect_param`): только локальный путь.
+     */
+    protected function requestedRedirect(Request $request): string
+    {
+        $param = Config::get('login_redirect_param');
+
+        return empty($param) ? '' : $this->safeRedirect($request->get($param, ''));
+    }
+
+    /**
+     * Отказ в деструктивном действии безопасности, когда на сайте сидит
+     * менеджер под пользователем (Support\Impersonation).
+     */
+    protected function impersonationDenial()
+    {
+        if (!Impersonation::active($this->modx)) {
+            return null;
+        }
+
+        return response()->error(lang('auth.impersonation_forbidden'), [], 403);
+    }
+
+    /**
+     * Засчитывает попытку ввода текущего пароля в профиле (смена пароля,
+     * отключение 2FA, перевыпуск резервных кодов, добавление passkey).
+     */
+    protected function passwordAttemptAllowed($user): bool
+    {
+        $maxAttempts = (int)Config::get('confirm_password_attempts', 10);
+        if ($maxAttempts <= 0) {
+            return true;
+        }
+
+        $key = 'pbauth_confirm_pw:' . (int)$user->get('id');
+        $lockout = max(1, (int)Config::get('confirm_password_lockout', 900));
+
+        return !RateLimiter::tooManyAttempts($key, $maxAttempts)
+            && RateLimiter::hit($key, $lockout) <= $maxAttempts;
+    }
+
+    protected function clearPasswordAttempts($user): void
+    {
+        RateLimiter::clear('pbauth_confirm_pw:' . (int)$user->get('id'));
+    }
+
+    /**
+     * Засчитывает попытку кода 2FA (общий счётчик на вход и профиль).
+     */
+    protected function codeAttemptAllowed($user): bool
+    {
+        $maxAttempts = (int)Config::get('two_factor_attempts', 5);
+        if ($maxAttempts <= 0) {
+            return true;
+        }
+
+        $key = 'pbauth_2fa:' . (int)$user->get('id');
+        $lockout = max(1, (int)Config::get('two_factor_lockout', 900));
+
+        return !RateLimiter::tooManyAttempts($key, $maxAttempts)
+            && RateLimiter::hit($key, $lockout) <= $maxAttempts;
+    }
+
+    protected function clearCodeAttempts($user): void
+    {
+        RateLimiter::clear('pbauth_2fa:' . (int)$user->get('id'));
     }
 
     /**
@@ -505,11 +658,18 @@ class AuthController extends Controller
 
     public const VERIFY_EXPIRED = 'pbauth.verify_expired';
 
+    /**
+     * Страница подтверждения почты по ссылке из письма.
+     *
+     * GET ничего не активирует и токен не тратит: почтовые антивирусы и
+     * сканеры ссылок иначе подтверждали бы аккаунт раньше человека.
+     * Само подтверждение выполняет кнопка POST (`confirmVerifyEmail()`).
+     */
     public function verifyEmail(string $token)
     {
         $user = $this->findUserByVerifyToken($token);
         if (!$user) {
-            return redirect(route('login'));
+            return $this->verifyEmailPage(['verify_invalid' => true]);
         }
 
         $state = VerifyToken::state((bool)$user->get('active'), $user->get('remote_data'), time());
@@ -522,12 +682,39 @@ class AuthController extends Controller
             return redirect(route('pageResendVerification'));
         }
 
+        if ($state !== VerifyToken::VALID || $this->loginDenial($user, false) !== null) {
+            return $this->verifyEmailPage(['verify_invalid' => true]);
+        }
+
+        return $this->verifyEmailPage(['token' => $token]);
+    }
+
+    /**
+     * Кнопка «Подтвердить почту» на странице ссылки из письма.
+     */
+    public function confirmVerifyEmail(Request $request)
+    {
+        $validated = $request->validate(Config::rules('verify_email_confirm'));
+        $token = (string)$validated['token'];
+
+        $user = $this->findUserByVerifyToken($token);
+        if (!$user) {
+            return response()->error(lang('auth.verify_email_invalid'));
+        }
+
+        $state = VerifyToken::state((bool)$user->get('active'), $user->get('remote_data'), time());
+        if ($state === VerifyToken::EXPIRED) {
+            $_SESSION[static::VERIFY_EXPIRED] = true;
+
+            return response()->success('', route('pageResendVerification'));
+        }
+
         if ($state !== VerifyToken::VALID) {
-            return redirect(route('login'));
+            return response()->error(lang('auth.verify_email_invalid'));
         }
 
         if ($this->loginDenial($user, false) !== null) {
-            return redirect(route('login'));
+            return response()->error(lang('auth.account_blocked'), [], 403);
         }
 
         $user->set('active', true);
@@ -535,42 +722,49 @@ class AuthController extends Controller
         $user->set('remote_data', null);
         $user->save();
 
-        $this->authenticate($user);
-        $this->fireWebLogin($user);
-        $this->recordLogin($user, LoginLog::METHOD_VERIFY_EMAIL);
-
         Dispatcher::fire(Dispatcher::AFTER_VERIFY_EMAIL, ['user' => $user]);
 
-        return redirect($this->redirectTo('verify_email'));
+        $target = $this->redirectTo('verify_email');
+        $current = $this->currentSiteUser();
+
+        // Если в браузере уже открыта сессия другого пользователя — аккаунт
+        // активирован, но чужую сессию не перебиваем.
+        if ($current && (int)$current->get('id') !== (int)$user->get('id')) {
+            return response()->success(lang('auth.verify_email_success'), $target);
+        }
+
+        $attributes = $this->loginAttributes(false);
+        if ($this->beforeWebLogin((string)$user->get('username'), '', $attributes) === null
+            && $this->userSettingsDenial($user, $request->ip()) === null
+        ) {
+            $this->authenticate($user, $attributes);
+            $this->fireWebLogin($user, $attributes);
+            $this->recordLogin($user, LoginLog::METHOD_VERIFY_EMAIL);
+            Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'verify_email' => true]);
+        }
+
+        return response()->success(lang('auth.verify_email_success'), $target);
+    }
+
+    protected function verifyEmailPage(array $data)
+    {
+        return $this->page('auth', 'verify_email', $data + [
+            'title' => lang('auth.verify_email_title'),
+            'token' => '',
+            'verify_invalid' => false,
+        ]);
     }
 
     /**
-     * Пользователь по токену из ссылки подтверждения.
-     *
-     * В базе лежит хеш (Token::hash()). Токены, выданные до этого, лежат
-     * открытым текстом с пустым `remote_data` — их ищем вторым шагом, и только
-     * токен нашего вида: короткие коды старых сайтов, перенесённые в
-     * `remote_key`, ссылкой подтверждения не считаются, иначе `/verify-email/5`
-     * активировал бы чужой аккаунт.
+     * Пользователь по токену из ссылки подтверждения (в базе лежит sha256).
      */
     protected function findUserByVerifyToken(string $token)
     {
-        if ($token === '') {
+        if ($token === '' || !Token::wellFormed($token)) {
             return null;
         }
 
-        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => Token::hash($token)]);
-        if ($user) {
-            return $user;
-        }
-
-        if (!Token::wellFormed($token)) {
-            return null;
-        }
-
-        $user = $this->modx->getObject($this->userClassKey, ['remote_key' => $token]);
-
-        return $user && VerifyToken::legacy($user->get('remote_data')) ? $user : null;
+        return $this->modx->getObject($this->userClassKey, ['remote_key' => Token::hash($token)]);
     }
 
     /**
@@ -595,7 +789,9 @@ class AuthController extends Controller
      */
     protected function sendNotificationEmail(array $data): void
     {
-        $username = htmlspecialchars($data['username'] ?? '', ENT_QUOTES, 'UTF-8');
+        // Без htmlspecialchars(): шаблон `email.verifyEmail` сам экранирует
+        // вывод через `|escape` — иначе символы вроде `'` экранировались дважды.
+        $username = (string)($data['username'] ?? '');
         $email = filter_var($data['email'], FILTER_VALIDATE_EMAIL);
         $token = preg_replace('/[^a-f0-9]/i', '', $data['token'] ?? '');
 
@@ -606,14 +802,19 @@ class AuthController extends Controller
         $verifyUrl = MODX_SITE_URL . 'verify-email/' . $token;
 
         // После ответа: по задержке не должно быть видно, есть ли аккаунт.
-        AfterResponse::run(static fn () => Mail::to($email)
-            ->subject(lang('auth.register_subject'))
-            ->view('file:auth/chunks/email.verifyEmail', [
-                'username' => $username,
-                'email' => $email,
-                'verifyUrl' => $verifyUrl,
-            ])
-            ->send());
+        AfterResponse::run(static function () use ($email, $username, $verifyUrl): void {
+            $mail = Mail::to($email, $username)
+                ->subject(lang('auth.register_subject'))
+                ->view('file:auth/chunks/email.verifyEmail', [
+                    'username' => $username,
+                    'email' => $email,
+                    'verifyUrl' => $verifyUrl,
+                ]);
+            if (method_exists($mail, 'context')) {
+                $mail->context('pbauth.verify_email');
+            }
+            $mail->send();
+        });
     }
 
     public function getProcessorError($response)

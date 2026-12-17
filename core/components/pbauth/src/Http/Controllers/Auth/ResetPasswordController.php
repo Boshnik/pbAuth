@@ -37,6 +37,11 @@ class ResetPasswordController extends AuthController
             return response()->error(lang('auth.invalid_token'));
         }
 
+        // Заблокированному пароль не меняем и уведомления не шлём.
+        if ($this->loginDenial($user) !== null) {
+            return response()->error(lang('auth.account_blocked'), [], 403);
+        }
+
         // Токен найден, но ещё не погашен: со слитым паролем ссылка остаётся
         // годной, и человек пробует другой.
         if ($leaked = $this->passwordLeakError((string)$request->password)) {
@@ -64,11 +69,16 @@ class ResetPasswordController extends AuthController
         // Ссылка из письма доказывает доступ к почте, а не к телефону: второй
         // фактор сброс пароля не отменяет.
         if ($this->requiresTwoFactor($user)) {
-            if ($this->loginDenial($user) !== null) {
-                return response()->error(lang('auth.account_blocked'));
+            $attributes = $this->loginAttributes(true);
+            $denial = $this->beforeWebLogin((string)$user->get('username'), '', $attributes);
+            if ($denial !== null) {
+                return response()->error($denial);
+            }
+            if ($error = $this->userSettingsDenial($user, $request->ip())) {
+                return response()->error($error);
             }
 
-            return response()->success('', $this->beginTwoFactor($user, $this->redirectTo('reset_password')));
+            return response()->success('', $this->beginTwoFactor($user, $this->redirectTo('reset_password'), $attributes));
         }
 
         $response = $this->modx->runProcessor($this->getProccesorPath('login'), [
@@ -85,9 +95,12 @@ class ResetPasswordController extends AuthController
 
         // Процессор MODX про наш учёт сессий не знает — закрепляем сами.
         Impersonation::forget();
+        $this->regenerateSession();
         SingleSession::claim($user);
         LogoutEverywhere::stamp((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_RESET_PASSWORD);
+
+        Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'reset_password' => true]);
 
         return response()->success('', $this->redirectTo('reset_password'));
     }

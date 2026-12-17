@@ -282,7 +282,7 @@ namespace {
     check('смена пароля зовёт closeOtherSessions', str_contains($source('src/Http/Controllers/Auth/ChangePasswordController.php'), 'closeOtherSessions'));
     check('сброс пароля зовёт closeOtherSessions до шага кода', preg_match('~closeOtherSessions.*requiresTwoFactor~s', $source('src/Http/Controllers/Auth/ResetPasswordController.php')) === 1);
     check('забываются при «выйти на всех устройствах»', str_contains($method($security, 'logoutEverywhere'), 'dropTrustedDevices'));
-    check('кнопка «забыть все» пишет журнал и шлёт письмо', str_contains($method($security, 'forgetDevices'), 'TRUSTED_DEVICES_FORGOTTEN') && substr_count($method($security, 'forgetDevices'), 'TRUSTED_DEVICES_FORGOTTEN') === 2);
+    check('кнопка «забыть все» пишет журнал, шлёт событие и письмо', str_contains($method($security, 'forgetDevices'), 'TRUSTED_DEVICES_FORGOTTEN') && substr_count($method($security, 'forgetDevices'), 'TRUSTED_DEVICES_FORGOTTEN') === 3);
     check('забываются при удалении пользователя', str_contains($source('src/Support/AccountCleanup.php'), 'TrustedDevices::forgetAll($userId)'));
     check('маршрут «забыть все» - POST под auth', preg_match("~middleware\('auth'\).*Route::post\('/profile/security/trusted-devices/forget'.*->name\('forgetTrustedDevices'\)~s", $source('routes/auth.php')) === 1);
     check('шаг кода: резервный код в mayTrust', str_contains($method($twoFactor, 'trustDevice'), 'TwoFactor::BY_BACKUP'));

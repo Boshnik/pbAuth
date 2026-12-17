@@ -94,7 +94,7 @@ class EmailLoginProvider extends pbFenom\Provider
 }
 
 $cache = sys_get_temp_dir() . '/pbauth-email-login-' . getmypid() . '/';
-mkdir($cache, 0777, true);
+mkdir($cache, 0700, true);
 
 $fenom = pbFenom::factory(new EmailLoginProvider($root . 'elements/'), $cache, [
     'auto_reload' => true,

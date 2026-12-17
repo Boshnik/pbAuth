@@ -366,7 +366,7 @@ namespace {
     check('одна точка - AuthController::passwordLeakError()', str_contains($auth, 'protected function passwordLeakError(string $password)') && str_contains($auth, 'PasswordLeak::rejects($password)') && str_contains($auth, "'password' => lang('auth.password_leak_error')"));
 
     $register = $src('RegisterController');
-    check('регистрация: после правил, до счёта и создания', $before($register, "Config::rules('register')", 'passwordLeakError(') && $before($register, 'passwordLeakError(', '$this->throttled(') && $before($register, 'passwordLeakError(', 'newObject($this->userClassKey)'));
+    check('регистрация: после правил, до счёта и создания', $before($register, "Config::rules('register')", 'passwordLeakError(') && $before($register, 'passwordLeakError(', '$this->throttled($this->registerLimitKey($request)') && $before($register, 'passwordLeakError(', 'newObject($this->userClassKey)'));
 
     $reset = $src('ResetPasswordController');
     check('сброс: после поиска токена, до смены и гашения', $before($reset, 'findUserByToken((string)$request->token)', 'passwordLeakError(') && $before($reset, 'passwordLeakError(', "set('password'") && $before($reset, 'passwordLeakError(', "set('remote_key', null)"));
@@ -377,7 +377,7 @@ namespace {
     check('соцсеть свой пароль не проверяет', !str_contains($src('SocialController'), 'passwordLeak') && !str_contains($src('SocialController'), 'PasswordLeak'));
 
     $login = $src('LoginController');
-    check('вход паролем: после процессора', substr_count($login, 'PasswordLeak::checkOnLogin($user, (string)$request->password)') === 2 && $before($login, "runProcessor(\$this->getProccesorPath('login')", 'PasswordLeak::checkOnLogin('));
+    check('вход паролем: после процессора', substr_count($login, 'PasswordLeak::checkOnLogin($user, $plainPassword)') === 2 && $before($login, "runProcessor(\$this->getProccesorPath('login')", 'PasswordLeak::checkOnLogin('));
     check('второй фактор: на шаге пароля, до ожидания кода', (bool)preg_match('~passwordMatches\(\$request->password\).*?PasswordLeak::checkOnLogin\(.*?beginTwoFactor\(~s', $login));
     foreach (['EmailLoginController', 'TwoFactorController', 'SocialController', 'ResetPasswordController', 'ImpersonateController'] as $name) {
         check("{$name}: проверки при входе нет", !str_contains($src($name), 'checkOnLogin'));

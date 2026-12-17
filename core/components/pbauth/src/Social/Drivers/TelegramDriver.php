@@ -93,6 +93,9 @@ class TelegramDriver extends AbstractDriver
 
         $pairs = [];
         foreach ($fields as $key => $value) {
+            if (!is_scalar($value)) {
+                return false;
+            }
             $pairs[] = $key . '=' . $value;
         }
 

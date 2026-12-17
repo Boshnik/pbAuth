@@ -231,6 +231,29 @@
         }
     }
 
+    async function rename(form) {
+        var promptText = form.getAttribute('data-prompt') || '';
+        var current = form.getAttribute('data-current') || '';
+        var next = window.prompt(promptText, current);
+        if (next === null) {
+            return;
+        }
+        next = next.trim();
+        if (!next || next === current) {
+            return;
+        }
+
+        var result = await post(form.getAttribute('action'), {
+            id: form.elements.id ? form.elements.id.value : '',
+            name: next
+        }, form);
+
+        say(form, result.data.message || text(form, 'failed'), result.ok);
+        if (result.ok) {
+            go(result.data.redirect);
+        }
+    }
+
     async function remove(form) {
         var question = form.getAttribute('data-confirm');
         if (question && !window.confirm(question)) {
@@ -315,7 +338,7 @@
     }
 
     document.addEventListener('submit', function (event) {
-        var form = event.target.closest('[data-passkey-register], [data-passkey-delete]');
+        var form = event.target.closest('[data-passkey-register], [data-passkey-rename], [data-passkey-delete]');
         if (!form) {
             return;
         }
@@ -325,6 +348,8 @@
             if (supported) {
                 guarded(form, register);
             }
+        } else if (form.hasAttribute('data-passkey-rename')) {
+            guarded(form, rename);
         } else {
             guarded(form, remove);
         }

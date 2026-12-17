@@ -12,6 +12,11 @@ class GoogleDriver extends AbstractDriver
         return 'google';
     }
 
+    public function supportsPkce(): bool
+    {
+        return true;
+    }
+
     protected function authUrl(): string
     {
         return 'https://accounts.google.com/o/oauth2/v2/auth';

@@ -406,11 +406,55 @@ class Passkeys
     }
 
     /**
+     * Сколько ключей у пользователя (одним COUNT без вычитывания PEM).
+     */
+    public static function countFor(int $userId): int
+    {
+        if ($userId <= 0 || !static::enabled()) {
+            return 0;
+        }
+
+        try {
+            return (int)static::query()->where('user_id', $userId)->count();
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Число ключей доступа пользователя {$userId} не прочитано: " . $e->getMessage());
+
+            return 0;
+        }
+    }
+
+    /**
      * Можно ли добавить пользователю ещё ключ (`passkey_limit`).
      */
     public static function underLimit(int $count): bool
     {
         return $count < static::limit();
+    }
+
+    /**
+     * Переименовывает свой ключ доступа. true — ключ найден и переименован.
+     */
+    public static function rename(int $userId, int $id, string $name): bool
+    {
+        $name = static::cleanName($name);
+        if ($userId <= 0 || $id <= 0 || $name === '' || !static::enabled()) {
+            return false;
+        }
+
+        try {
+            $row = static::query()->where('id', $id)->where('user_id', $userId)->first();
+            if (!$row) {
+                return false;
+            }
+
+            static::query()->where('id', $id)->where('user_id', $userId)->update(['name' => $name]);
+
+            return true;
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Ключ доступа {$id} пользователя {$userId} не переименован: " . $e->getMessage());
+
+            return false;
+        }
     }
 
     /**
@@ -429,7 +473,7 @@ class Passkeys
         }
 
         try {
-            if (!static::underLimit(count(static::listFor($userId)))) {
+            if (!static::underLimit(static::countFor($userId))) {
                 return null;
             }
 
@@ -542,6 +586,25 @@ class Passkeys
      * Адреса — от `site_url` контекста, а не через `route()`: плагин pbAuth
      * срабатывает раньше, чем PageBlocks разберёт маршруты.
      */
+    /**
+     * URL скрипта `passkeys.js` с меткой версии по mtime (через `asset()`
+     * PageBlocks или напрямую).
+     */
+    public static function scriptUrl(\modX $modx): string
+    {
+        $relative = 'components/pbauth/js/passkeys.js';
+        if (function_exists('asset')) {
+            return (string)asset($relative);
+        }
+
+        $url = $modx->getOption('assets_url', null, '/assets/') . $relative;
+        if (defined('MODX_ASSETS_PATH') && is_file(MODX_ASSETS_PATH . $relative)) {
+            $url .= '?v=' . filemtime(MODX_ASSETS_PATH . $relative);
+        }
+
+        return $url;
+    }
+
     public static function publishPlaceholders(\modX $modx): void
     {
         if (!static::enabled()) {
@@ -553,7 +616,7 @@ class Passkeys
         $modx->setPlaceholder(static::PLACEHOLDER, '1');
         $modx->setPlaceholder(static::PLACEHOLDER_OPTIONS, $base . 'login/passkey/options');
         $modx->setPlaceholder(static::PLACEHOLDER_SUBMIT, $base . 'login/passkey');
-        $modx->setPlaceholder(static::PLACEHOLDER_SCRIPT, $modx->getOption('assets_url', null, '/assets/') . 'components/pbauth/js/passkeys.js');
+        $modx->setPlaceholder(static::PLACEHOLDER_SCRIPT, static::scriptUrl($modx));
     }
 
     /* ------------------------------------------------------------------ */

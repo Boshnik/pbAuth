@@ -302,12 +302,7 @@ class EmailLoginController extends LoginController
      */
     protected function signedIn(): bool
     {
-        $user = $this->modx->user;
-        if (!$user || empty($user->id)) {
-            return false;
-        }
-
-        return (bool)$user->isAuthenticated($this->modx->context->key ?: 'web');
+        return $this->currentSiteUser() !== null;
     }
 
     /**
@@ -356,21 +351,15 @@ class EmailLoginController extends LoginController
         ];
 
         // После ответа: по задержке не должно быть видно, есть ли аккаунт.
-        AfterResponse::run(static fn () => Mail::to($email)
-            ->subject(lang('auth.email_login_subject'))
-            ->view('file:auth/chunks/email.emailLogin', $data)
-            ->send());
-    }
-
-    /**
-     * Адрес возврата из формы запроса (`login_redirect_param`): только путь
-     * внутри сайта, иначе пусто.
-     */
-    protected function requestedRedirect(Request $request): string
-    {
-        $param = Config::get('login_redirect_param');
-
-        return empty($param) ? '' : $this->safeRedirect($request->get($param, ''));
+        AfterResponse::run(static function () use ($email, $data): void {
+            $mail = Mail::to($email, $data['username'])
+                ->subject(lang('auth.email_login_subject'))
+                ->view('file:auth/chunks/email.emailLogin', $data);
+            if (method_exists($mail, 'context')) {
+                $mail->context('pbauth.email_login');
+            }
+            $mail->send();
+        });
     }
 
     protected function guardEnabled(): void

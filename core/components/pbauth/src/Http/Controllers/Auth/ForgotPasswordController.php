@@ -71,24 +71,26 @@ class ForgotPasswordController extends AuthController
      */
     protected function sendResetPasswordMail(array $data): void
     {
-        AfterResponse::run(static fn () => Mail::to($data['email'])
-            ->subject(lang('auth.reset_password_subject'))
-            ->view('file:auth/chunks/email.resetPassword', $data)
-            ->send());
+        AfterResponse::run(static function () use ($data): void {
+            $mail = Mail::to($data['email'], (string)($data['username'] ?? ''))
+                ->subject(lang('auth.reset_password_subject'))
+                ->view('file:auth/chunks/email.resetPassword', $data);
+            if (method_exists($mail, 'context')) {
+                $mail->context('pbauth.reset_password');
+            }
+            $mail->send();
+        });
     }
 
     protected function findResettableUser(string $email)
     {
-        $profile = $this->modx->getObject($this->profileClassKey, ['email' => $email]);
-        if (!$profile) {
+        $users = $this->profileUsers(['email' => $email]);
+        if (count($users) !== 1) {
             return null;
         }
 
-        $user = $profile->getOne('User');
-        if (!$user || !$user->get('active')) {
-            return null;
-        }
+        $user = reset($users);
 
-        return $user;
+        return $user->get('active') ? $user : null;
     }
 }

@@ -63,7 +63,8 @@ class PasskeyController extends LoginController
             return response()->error(lang('auth.passkeys_impersonation'), [], 403);
         }
 
-        if (!Passkeys::underLimit(count(Passkeys::listFor($userId)))) {
+        $existing = Passkeys::listFor($userId);
+        if (!Passkeys::underLimit(count($existing))) {
             return response()->error(lang('auth.passkeys_limit', ['limit' => Passkeys::limit()]));
         }
 
@@ -88,7 +89,7 @@ class PasskeyController extends LoginController
                 $handle,
                 (string)$user->get('username'),
                 $profile ? trim((string)$profile->get('fullname')) : '',
-                Passkeys::listFor($userId)
+                $existing
             )])
             ->success();
     }
@@ -96,6 +97,10 @@ class PasskeyController extends LoginController
     public function register(Request $request)
     {
         $this->guardEnabled();
+
+        if (Impersonation::active($this->modx)) {
+            return response()->error(lang('auth.passkeys_impersonation'), [], 403);
+        }
 
         $user = $this->modx->user;
         $userId = (int)$user->get('id');
@@ -135,7 +140,7 @@ class PasskeyController extends LoginController
             return response()->error(lang('auth.passkeys_exists'));
         }
 
-        if (!Passkeys::underLimit(count(Passkeys::listFor($userId)))) {
+        if (!Passkeys::underLimit(Passkeys::countFor($userId))) {
             return response()->error(lang('auth.passkeys_limit', ['limit' => Passkeys::limit()]));
         }
 
@@ -145,19 +150,47 @@ class PasskeyController extends LoginController
         }
 
         $transports = $request->input('transports');
-        if (Passkeys::add($userId, $credential, $name, is_array($transports) ? $transports : [], $rpId) === null) {
+        $passkeyId = Passkeys::add($userId, $credential, $name, is_array($transports) ? $transports : [], $rpId);
+        if ($passkeyId === null) {
             return response()->error(lang('auth.passkeys_failed'));
         }
 
+        Dispatcher::fire(Dispatcher::PASSKEY_ADDED, ['user' => $user, 'passkey_id' => $passkeyId, 'name' => $name]);
         $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::PASSKEY_ADDED);
         SecurityNotice::send($user, SecurityNotice::PASSKEY_ADDED, ['name' => $name]);
 
         return response()->success(lang('auth.passkeys_added'), route('pageSecurity'));
     }
 
+    public function rename(Request $request)
+    {
+        $this->guardEnabled();
+
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
+        $validated = $request->validate(Config::rules('passkey_rename'));
+        $name = Passkeys::cleanName((string)($validated['name'] ?? ''));
+        if ($name === '') {
+            return response()->error('', ['name' => lang('auth.passkeys_name_required')]);
+        }
+
+        $user = $this->modx->user;
+        if (!Passkeys::rename((int)$user->get('id'), (int)$validated['id'], $name)) {
+            return response()->error(lang('auth.passkeys_not_found'), [], 404);
+        }
+
+        return response()->success(lang('auth.passkeys_renamed'), route('pageSecurity'));
+    }
+
     public function delete(Request $request)
     {
         $this->guardEnabled();
+
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
 
         $validated = $request->validate(Config::rules('passkey_delete'));
 
@@ -167,6 +200,11 @@ class PasskeyController extends LoginController
             return response()->error(lang('auth.passkeys_not_found'), [], 404);
         }
 
+        Dispatcher::fire(Dispatcher::PASSKEY_REMOVED, [
+            'user' => $user,
+            'passkey_id' => (int)$validated['id'],
+            'name' => (string)($removed['name'] ?? ''),
+        ]);
         $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::PASSKEY_REMOVED);
         SecurityNotice::send($user, SecurityNotice::PASSKEY_REMOVED, ['name' => (string)($removed['name'] ?? '')]);
 
@@ -411,7 +449,13 @@ class PasskeyController extends LoginController
         }
 
         if ($method === TwoFactorConfirm::PASSWORD) {
+            if (!$this->passwordAttemptAllowed($user)) {
+                return response()->error(lang('auth.password_confirm_too_many'), [], 429);
+            }
+
             if ($user->passwordMatches((string)$password)) {
+                $this->clearPasswordAttempts($user);
+
                 return null;
             }
 
@@ -436,7 +480,7 @@ class PasskeyController extends LoginController
             ]);
         }
 
-        RateLimiter::clear('pbauth_2fa:' . $userId);
+        $this->clearCodeAttempts($user);
 
         return null;
     }
@@ -448,25 +492,6 @@ class PasskeyController extends LoginController
     public static function freshLogin(?int $startedAt, int $now, int $window): bool
     {
         return $startedAt !== null && $startedAt > 0 && $startedAt <= $now && $now - $startedAt <= $window;
-    }
-
-    /**
-     * Тот же счётчик, что у шага кода и подтверждений в профиле
-     * (TwoFactorController::codeAttemptAllowed()): иначе код перебирали бы
-     * здесь.
-     */
-    protected function codeAttemptAllowed($user): bool
-    {
-        $maxAttempts = (int)Config::get('two_factor_attempts', 5);
-        if ($maxAttempts <= 0) {
-            return true;
-        }
-
-        $key = 'pbauth_2fa:' . (int)$user->get('id');
-        $lockout = max(1, (int)Config::get('two_factor_lockout', 900));
-
-        return !RateLimiter::tooManyAttempts($key, $maxAttempts)
-            && RateLimiter::hit($key, $lockout) <= $maxAttempts;
     }
 
     protected function rpId(Request $request): string

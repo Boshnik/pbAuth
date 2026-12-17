@@ -14,23 +14,23 @@
     {/if}
 
     <div class="form-group mb-3">
-        <label class="mb-2" for="username">{lang 'auth.field_login'}</label>
-        <input type="text" name="username" id="username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" required>
+        <label class="mb-2" for="modal_login_username">{lang 'auth.field_login'}</label>
+        <input type="text" name="username" id="modal_login_username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" autocomplete="username" required>
         <span class="invalid-feedback" data-error="username">{$errors.username|escape}</span>
     </div>
 
     <div class="form-group mb-3">
         <div class="d-flex align-items-center justify-content-between mb-2">
-            <label for="password">{lang 'auth.field_password'}</label>
+            <label for="modal_login_password">{lang 'auth.field_password'}</label>
             <button type="button" class="text-dark btn btn-link p-0" data-bs-target="#authForgotPassword" data-bs-toggle="modal">{lang 'auth.forgot_password'}</button>
         </div>
-        <input type="password" name="password" id="password" class="form-control{if $errors.password} is-invalid{/if}" required>
+        <input type="password" name="password" id="modal_login_password" class="form-control{if $errors.password} is-invalid{/if}" autocomplete="current-password" required>
         <span class="invalid-feedback" data-error="password">{$errors.password|escape}</span>
     </div>
 
     <div class="form-group mb-3 form-check">
-        <input type="checkbox" name="remember" id="remember" class="form-check-input">
-        <label for="remember" class="form-check-label">{lang 'auth.remember'}</label>
+        <input type="checkbox" name="remember" id="modal_login_remember" class="form-check-input">
+        <label for="modal_login_remember" class="form-check-label">{lang 'auth.remember'}</label>
     </div>
 
     <button type="submit" class="btn btn-dark w-100">

@@ -4,6 +4,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PbAuth\Support\AccountAccess;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\ImpersonateToken;
@@ -38,7 +39,7 @@ class ImpersonateController extends AuthController
         }
 
         $manager = $this->modx->getObject($this->userClassKey, $mgrUserId);
-        if (!$manager || !$manager->get('sudo')) {
+        if (!$manager || !$manager->get('sudo') || AccountAccess::check($manager) !== null) {
             abort(403, lang('auth.impersonate_denied'));
         }
 
@@ -92,7 +93,7 @@ class ImpersonateController extends AuthController
             abort(403, lang('auth.impersonate_inactive'));
         }
 
-        SingleSession::endSiteSession($user);
+        SingleSession::endSiteSession($user, $this->modx);
         Impersonation::forget();
 
         $this->modx->logManagerAction('pbauth_impersonate_stop', $this->userClassKey, $record['user'], $record['manager']);

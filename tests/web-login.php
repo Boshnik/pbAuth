@@ -88,8 +88,8 @@ check('«запомнить меня» уходит в ожидание кода
 check('после кода - сессия с атрибутами', (bool) preg_match('~authenticate\(\$user, \$attributes\)~', $twoFactor));
 check('после кода - OnWebLogin', str_contains($twoFactor, 'fireWebLogin($user, $attributes)'));
 check('authenticate() выставляет срок cookie', str_contains($auth, ".session.cookie.lifetime'] = \$lifetime"));
-check('подтверждение почты - OnWebLogin', (bool) preg_match('~function verifyEmail.*?fireWebLogin\(\$user\).*?\n    }\n~s', $auth));
-check('соцсеть - OnWebLogin', (bool) preg_match('~function signIn.*?fireWebLogin\(\$user\).*?\n    }\n~s', $social));
+check('подтверждение почты - OnWebLogin', (bool) preg_match('~function confirmVerifyEmail.*?fireWebLogin\(\$user, \$attributes\).*?\n    }\n~s', $auth));
+check('соцсеть - OnWebLogin', (bool) preg_match('~function signIn.*?fireWebLogin\(\$user, \$attributes\).*?\n    }\n~s', $social));
 check('вход менеджера под пользователем - без OnWebLogin', !str_contains($impersonate, 'fireWebLogin') && !str_contains($impersonate, 'OnWebLogin'));
 
 echo PHP_EOL, $fail === 0 ? 'Все проверки прошли' : "Провалов: {$fail}", PHP_EOL;

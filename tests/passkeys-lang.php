@@ -114,7 +114,7 @@ class PasskeysProvider extends pbFenom\Provider
 }
 
 $cache = sys_get_temp_dir() . '/pbauth-passkeys-' . getmypid() . '/';
-mkdir($cache, 0777, true);
+mkdir($cache, 0700, true);
 
 $fenom = pbFenom::factory(new PasskeysProvider($root . 'elements/'), $cache, [
     'auto_reload' => true,
@@ -169,8 +169,8 @@ foreach ($locales as $locale) {
 
         $list = $fenom->fetch('auth/chunks/form.security', $listed);
         check("{$locale}: список - имена, даты, «синхронизируется»", str_contains($list, 'Ноутбук') && str_contains($list, '03.12.2026 12:00') && str_contains($list, lang_stub('auth.passkeys_never_used')) && substr_count($list, lang_stub('auth.passkeys_synced')) === 1);
-        check("{$locale}: удаление - POST своего id", substr_count($list, 'action="/passkeyDelete" method="post" data-passkey-delete') === 2 && str_contains($list, 'name="id" value="3"') && substr_count($list, 'name="_token" value="token"') === 3);
-        check("{$locale}: имя экранировано и в вопросе об удалении", !str_contains($list, $raw) && substr_count($list, '&quot; autofocus') === 2 && !preg_match($bare, $list));
+        check("{$locale}: удаление - POST своего id", substr_count($list, 'action="/passkeyDelete" method="post" data-passkey-delete') === 2 && str_contains($list, 'name="id" value="3"') && substr_count($list, 'name="_token" value="token"') === 5);
+        check("{$locale}: имя экранировано и в вопросе об удалении", !str_contains($list, $raw) && substr_count($list, '&quot; autofocus') === 3 && !preg_match($bare, $list));
 
         $full = $fenom->fetch('auth/chunks/form.security', ['passkeys_can_add' => false] + $listed);
         check("{$locale}: предел - формы добавления нет, текст", !str_contains($full, 'data-passkey-register') && str_contains($full, lang_stub('auth.passkeys_limit', ['limit' => 10])));

@@ -294,7 +294,7 @@ namespace {
 
     check('смена и сброс пароля гасят запросы', str_contains($body($src('src/Http/Controllers/Auth/AuthController.php'), 'closeOtherSessions'), 'EmailLogin::forgetAll($userId)'));
     check('«выйти на всех устройствах» гасит запросы', str_contains($body($src('src/Http/Controllers/Auth/SecurityController.php'), 'logoutEverywhere'), 'EmailLogin::forgetAll('));
-    check('удаление пользователя гасит запросы', str_contains($src('src/Support/AccountCleanup.php'), 'EmailLogin::forgetAll($userId)'));
+    check('удаление пользователя гасит запросы', str_contains($src('src/Support/AccountCleanup.php'), 'EmailLogin::forgetAll($userId, true)'));
     check('способ первого шага доезжает до журнала после 2FA', str_contains($src('src/Http/Controllers/Auth/TwoFactorController.php'), "LoginLog::afterTwoFactor((string)(\$pending['method'] ?? ''))"));
 
     $routes = $src('routes/auth.php');

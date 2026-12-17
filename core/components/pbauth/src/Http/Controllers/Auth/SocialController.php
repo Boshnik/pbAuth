@@ -5,10 +5,12 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Models\PbaSocialAccount;
+use Boshnik\PbAuth\Social\AbstractDriver;
 use Boshnik\PbAuth\Social\DriverRegistry;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Social\SocialUser;
 use Boshnik\PbAuth\Support\AccountAccess;
+use Boshnik\PbAuth\Support\AfterResponse;
 use Boshnik\PbAuth\Support\Avatar;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\LoginLog;
@@ -42,15 +44,27 @@ class SocialController extends AuthController
     public function redirect(string $provider, Request $request)
     {
         $driver = $this->driver($provider);
+        $current = $this->currentUser();
+
+        if ($current && $this->impersonationDenial() !== null) {
+            return $this->fail('auth.impersonation_forbidden');
+        }
 
         $state = bin2hex(random_bytes(16));
+        $verifier = '';
+        if ($driver instanceof AbstractDriver && $driver->supportsPkce()) {
+            $verifier = AbstractDriver::generateCodeVerifier();
+            $driver->setPkceVerifier($verifier);
+        }
+
         $_SESSION[static::STATE] = [
             'state' => $state,
             'provider' => $provider,
             // Привязка к уже открытому аккаунту или вход — от этого зависит,
             // что делать с найденным профилем.
-            'intent' => $this->currentUser() ? 'link' : 'login',
+            'intent' => $current ? 'link' : 'login',
             'redirect' => $this->safeRedirect($request->get('redirect', '')),
+            'code_verifier' => $verifier,
             'expires' => time() + 600,
         ];
 
@@ -105,12 +119,18 @@ class SocialController extends AuthController
             }
         }
 
+        if ($driver instanceof AbstractDriver && $driver->supportsPkce() && !empty($pending['code_verifier'])) {
+            $driver->setPkceVerifier((string)$pending['code_verifier']);
+        }
+
         $socialUser = $driver->user($params, $this->callbackUrl($provider));
         if (!$socialUser || $socialUser->id === '') {
             return $this->fail('auth.social_failed');
         }
 
-        $intent = $pending['intent'] ?? 'login';
+        $intent = $driver->isRedirectBased()
+            ? (string)($pending['intent'] ?? 'login')
+            : ($this->currentUser() ? 'link' : 'login');
         $redirect = $pending['redirect'] ?? '';
 
         return $this->resolve($provider, $socialUser, $intent, $redirect);
@@ -123,6 +143,17 @@ class SocialController extends AuthController
     {
         $this->socialProvider = $provider;
         $current = $this->currentUser();
+
+        // Намерение на старте OAuth должно совпадать с текущим состоянием
+        // сессии: иначе вход в другой вкладке молча превратился бы в привязку.
+        if (($intent === 'link' && !$current) || ($intent === 'login' && $current)) {
+            return $this->fail('auth.social_state_error');
+        }
+
+        if ($current && $this->impersonationDenial() !== null) {
+            return $this->fail('auth.impersonation_forbidden');
+        }
+
         $account = $this->findLiveAccount($provider, $socialUser->id);
 
         // Аккаунт уже за кем-то закреплён.
@@ -134,6 +165,11 @@ class SocialController extends AuthController
             $user = $current ?: $this->modx->getObject($this->userClassKey, (int)$account->user_id);
             if (!$user) {
                 return $this->fail('auth.social_failed');
+            }
+
+            // Заблокированный аккаунт не трогаем и не активируем.
+            if (!$current && $this->loginDenial($user, false) !== null) {
+                return $this->fail('auth.account_blocked');
             }
 
             SocialAccounts::link((int)$user->id, $provider, $socialUser, $account);
@@ -153,12 +189,18 @@ class SocialController extends AuthController
 
         // Почта есть и провайдер за неё ручается — можно узнать существующий аккаунт.
         if ($socialUser->hasEmail()) {
-            $profile = $this->modx->getObject($this->profileClassKey, ['email' => $socialUser->email]);
+            $byEmail = $this->profileUsers(['email' => $socialUser->email]);
 
-            if ($profile && $user = $profile->getOne('User')) {
+            if (count($byEmail) === 1) {
+                $user = reset($byEmail);
                 if (!$socialUser->emailVerified) {
                     // Совпадение есть, но доказательства нет.
                     return $this->fail('auth.social_email_unverified');
+                }
+
+                // Не привязываем соцсеть и не активируем заблокированный аккаунт.
+                if ($this->loginDenial($user, false) !== null) {
+                    return $this->fail('auth.account_blocked');
                 }
 
                 SocialAccounts::link((int)$user->id, $provider, $socialUser);
@@ -169,6 +211,10 @@ class SocialController extends AuthController
                 $this->notifySocial($user, SecurityNotice::SOCIAL_LINKED, $provider);
 
                 return $this->signIn($user, $redirect);
+            }
+
+            if (count($byEmail) > 1) {
+                return $this->fail('auth.social_email_unverified');
             }
 
             if ($socialUser->emailVerified) {
@@ -207,7 +253,7 @@ class SocialController extends AuthController
             return $account;
         }
 
-        $this->modx->log(\modX::LOG_LEVEL_ERROR, '[pbAuth] Удалена привязка ' . $provider . ' к несуществующему пользователю ' . (int)$account->user_id);
+        $this->modx->log(\modX::LOG_LEVEL_INFO, '[pbAuth] Удалена привязка ' . $provider . ' к несуществующему пользователю ' . (int)$account->user_id);
         $account->delete();
 
         return null;
@@ -230,6 +276,11 @@ class SocialController extends AuthController
 
     public function saveEmail(Request $request)
     {
+        $limit = (int)Config::get('register_ip_limit', 3);
+        if ($limit > 0 && $this->throttled('pbauth_social_email_ip:' . $request->ip(), max(10, $limit * 4), 3600)) {
+            return response()->error(lang('auth.register_ip_error'), [], 429);
+        }
+
         $pending = $this->pendingRegistration();
         if (!$pending) {
             return response()->error(lang('auth.social_expired'), [], 419);
@@ -259,6 +310,10 @@ class SocialController extends AuthController
 
     public function unlink(string $provider)
     {
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
         $user = $this->modx->user;
         $accounts = PbaSocialAccount::forUser((int)$user->id);
 
@@ -406,7 +461,8 @@ class SocialController extends AuthController
 
     /**
      * Картинку провайдера - к себе в каталог аватаров (Support\Avatar::download).
-     * Не скачалась - фото остаётся пустым, регистрация идёт дальше.
+     * Скачивается после ответа клиенту, чтобы медленный CDN провайдера не
+     * держал регистрацию. Не скачалась - фото остаётся пустым.
      */
     protected function storeAvatar($user, $profile, string $url): void
     {
@@ -414,25 +470,37 @@ class SocialController extends AuthController
             return;
         }
 
-        $photo = Avatar::download($url, (string)Config::get('avatar_path'), (int)$user->get('id'), MODX_BASE_PATH);
-        if ($photo === '') {
-            return;
-        }
+        $avatarPath = (string)Config::get('avatar_path');
+        $userId = (int)$user->get('id');
 
-        $profile->set('photo', $photo);
-        $profile->save();
+        AfterResponse::run(static function () use ($profile, $url, $avatarPath, $userId): void {
+            $photo = Avatar::download($url, $avatarPath, $userId, MODX_BASE_PATH);
+            if ($photo === '') {
+                return;
+            }
+
+            $profile->set('photo', $photo);
+            $profile->save();
+        });
     }
 
     /**
      * Второй фактор соцсеть не отменяет: она доказывает владение аккаунтом у
      * провайдера, а не то, что телефон на месте.
      *
-     * Блокировку и активность — тоже. Неактивен обычно тот, кто завёлся
-     * соцсетью с набранной руками почтой и ещё не открыл письмо: ему
-     * напоминаем про письмо, а не впускаем.
+     * Блокировку, активность, `OnBeforeWebLogin`, `allowed_ip` и `allowed_days`
+     * — тоже. Неактивен обычно тот, кто завёлся соцсетью с набранной руками
+     * почтой и ещё не открыл письмо: ему напоминаем про письмо, а не впускаем.
      */
     protected function signIn($user, string $redirect)
     {
+        $attributes = $this->loginAttributes(false);
+
+        $denial = $this->beforeWebLogin((string)$user->get('username'), '', $attributes);
+        if ($denial !== null) {
+            return $this->failMessage($denial);
+        }
+
         if ($denial = $this->loginDenial($user)) {
             if ($denial === AccountAccess::BLOCKED) {
                 return $this->fail('auth.account_blocked');
@@ -441,17 +509,27 @@ class SocialController extends AuthController
             return $this->fail($user->get('remote_key') ? 'auth.social_confirm_email' : 'auth.account_inactive');
         }
 
-        if ($this->requiresTwoFactor($user)) {
-            return redirect($this->beginTwoFactor($user, $redirect));
+        if ($error = $this->userSettingsDenial($user, SecurityNotice::clientIp())) {
+            return $this->failMessage($error);
         }
 
-        $this->authenticate($user);
-        $this->fireWebLogin($user);
-        $this->recordLogin($user, LoginLog::METHOD_SOCIAL . $this->socialProvider);
+        $method = LoginLog::METHOD_SOCIAL . $this->socialProvider;
+
+        if ($this->requiresTwoFactor($user)) {
+            $url = $this->beginTwoFactor($user, $redirect, $attributes, $method);
+
+            return request()->expectsJson() ? response()->success('', $url) : redirect($url);
+        }
+
+        $this->authenticate($user, $attributes);
+        $this->fireWebLogin($user, $attributes);
+        $this->recordLogin($user, $method);
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user, 'social' => true]);
 
-        return redirect($redirect ?: $this->redirectTo('login'));
+        $target = $redirect ?: $this->redirectTo('login');
+
+        return request()->expectsJson() ? response()->success('', $target) : redirect($target);
     }
 
     /**
@@ -474,12 +552,7 @@ class SocialController extends AuthController
      */
     protected function currentUser()
     {
-        $user = $this->modx->user;
-        if (!$user || empty($user->id)) {
-            return null;
-        }
-
-        return $user->isAuthenticated($this->modx->context->key ?: 'web') ? $user : null;
+        return $this->currentSiteUser();
     }
 
     protected function driver(string $provider)
@@ -515,21 +588,38 @@ class SocialController extends AuthController
     }
 
     /**
-     * Провайдер возвращает пользователя переходом по ссылке, а не запросом из
-     * скрипта, поэтому и на успех, и на ошибку отвечаем перенаправлением с
-     * сообщением, а не JSON.
+     * Провайдер возвращает пользователя переходом по ссылке, а форма дозапроса
+     * почты (`pb-form`) ждёт JSON — отвечаем в том формате, который запрошен.
      */
     protected function fail(string $key)
     {
-        $_SESSION['pbauth.social_message'] = lang($key);
+        return $this->failMessage(lang($key));
+    }
+
+    protected function failMessage(string $message)
+    {
+        if (request()->expectsJson()) {
+            return response()->error($message);
+        }
+
+        $_SESSION['pbauth.social_message'] = $message;
 
         return redirect(route('pageLogin'));
     }
 
     protected function done(string $key, string $redirect)
     {
-        $_SESSION['pbauth.social_message'] = lang($key);
+        $message = lang($key);
+        $target = $redirect ?: route('pageProfile');
 
-        return redirect($redirect ?: route('pageProfile'));
+        if (request()->expectsJson()) {
+            $_SESSION['pbauth.social_message'] = $message;
+
+            return response()->success($message, $target);
+        }
+
+        $_SESSION['pbauth.social_message'] = $message;
+
+        return redirect($target);
     }
 }

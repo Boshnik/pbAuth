@@ -235,7 +235,7 @@ class PasswordLeak
 
         try {
             $fingerprint = static::fingerprint((string)$user->get('password'), (string)$user->get('salt'));
-            if (UserState::passwordLeakFingerprint($userId) === $fingerprint) {
+            if (UserState::passwordLeakFingerprint($userId) === $fingerprint || !UserState::available()) {
                 return;
             }
 

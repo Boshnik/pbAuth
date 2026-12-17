@@ -170,8 +170,8 @@ class AuthProvider extends pbFenom\Provider
 
 $cache = sys_get_temp_dir() . '/pbauth-esc-' . getmypid() . '/';
 $probe = sys_get_temp_dir() . '/pbauth-probe-' . getmypid() . '/';
-mkdir($cache, 0777, true);
-mkdir($probe, 0777, true);
+mkdir($cache, 0700, true);
+mkdir($probe, 0700, true);
 
 // Нагрузка на выход из атрибута: так же, как она работала в поиске pbShop.
 $payload = '" autofocus onfocus=alert(document.domain) x="';

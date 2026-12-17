@@ -76,6 +76,13 @@ namespace {
             return $this;
         }
 
+        public function whereIn(string $column, array $values): self
+        {
+            $this->wheres[] = [$column, 'in', array_values($values)];
+
+            return $this;
+        }
+
         public function whereNotNull(string $column): self
         {
             $this->wheres[] = [$column, 'not null', null];
@@ -102,6 +109,13 @@ namespace {
             $this->limit = $limit;
 
             return $this;
+        }
+
+        public function count(): int
+        {
+            FakeDb::$queries['select']++;
+
+            return count($this->matching());
         }
 
         public function get(): array
@@ -209,6 +223,34 @@ namespace {
             return 1;
         }
 
+        public function upsert(array $rows, array $uniqueBy, array $update): int
+        {
+            $affected = 0;
+            foreach ($rows as $values) {
+                $id = (int)($values['user_id'] ?? 0);
+                if (isset(FakeDb::$tables[$this->table][$id])) {
+                    FakeDb::$queries['update']++;
+                    $existing = FakeDb::$tables[$this->table][$id];
+                    $patch = [];
+                    foreach ($update as $col) {
+                        if (array_key_exists($col, $values)) {
+                            $patch[$col] = $values[$col];
+                        }
+                    }
+                    $new = array_merge($existing, $patch);
+                    if ($new != $existing) {
+                        FakeDb::$tables[$this->table][$id] = $new;
+                        $affected++;
+                    }
+                } else {
+                    $this->insertOrIgnore($values);
+                    $affected++;
+                }
+            }
+
+            return $affected;
+        }
+
         public function delete(): int
         {
             FakeDb::$queries['delete']++;
@@ -234,6 +276,8 @@ namespace {
                         $ok = $current !== null;
                     } elseif ($operator === 'null') {
                         $ok = $current === null;
+                    } elseif ($operator === 'in') {
+                        $ok = in_array($current, $value, false);
                     } elseif ($operator === '<') {
                         $ok = $current < $value;
                     } elseif ($operator === '>') {

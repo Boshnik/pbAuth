@@ -2,6 +2,8 @@
 
 namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
+use Boshnik\PageBlocks\Http\Request;
+use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PbAuth\Social\SocialAccounts;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\EmailLogin;
@@ -94,13 +96,53 @@ class SecurityController extends AuthController
             abort(404);
         }
 
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
         $user = $this->modx->user;
         $this->dropTrustedDevices((int)$user->get('id'));
 
+        Dispatcher::fire(Dispatcher::TRUSTED_DEVICES_FORGOTTEN, ['user' => $user]);
         $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::TRUSTED_DEVICES_FORGOTTEN);
         SecurityNotice::send($user, SecurityNotice::TRUSTED_DEVICES_FORGOTTEN);
 
         return response()->success(lang('auth.security_trusted_forgotten'), route('pageSecurity'));
+    }
+
+    /**
+     * Забывает одно выбранное доверенное устройство пользователя.
+     */
+    public function removeDevice(Request $request)
+    {
+        if (!TrustedDevices::enabled()) {
+            abort(404);
+        }
+
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
+        $validated = $request->validate(Config::rules('trusted_device_delete'));
+        $user = $this->modx->user;
+        $removed = TrustedDevices::remove((int)$user->get('id'), (int)$validated['id']);
+        if ($removed === null) {
+            return response()->error(lang('auth.security_trusted_not_found'), [], 404);
+        }
+
+        $current = TrustedDevices::currentHash();
+        if ($current !== '' && hash_equals((string)($removed['token_hash'] ?? ''), $current)) {
+            TrustedDevices::clearCookie();
+        }
+
+        Dispatcher::fire(Dispatcher::TRUSTED_DEVICES_FORGOTTEN, [
+            'user' => $user,
+            'device_id' => (int)$validated['id'],
+        ]);
+        $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::TRUSTED_DEVICES_FORGOTTEN);
+        SecurityNotice::send($user, SecurityNotice::TRUSTED_DEVICES_FORGOTTEN);
+
+        return response()->success(lang('auth.security_trusted_removed'), route('pageSecurity'));
     }
 
     /**
@@ -114,11 +156,16 @@ class SecurityController extends AuthController
             abort(404);
         }
 
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
         $user = $this->modx->user;
         LogoutEverywhere::revoke((int)$user->get('id'));
         $this->dropTrustedDevices((int)$user->get('id'));
         EmailLogin::forgetAll((int)$user->get('id'));
 
+        Dispatcher::fire(Dispatcher::LOGOUT_EVERYWHERE, ['user' => $user]);
         $this->recordLogin($user, LoginLog::METHOD_PROFILE, LoginLog::LOGOUT_EVERYWHERE);
         SecurityNotice::send($user, SecurityNotice::LOGOUT_EVERYWHERE);
 
@@ -142,6 +189,7 @@ class SecurityController extends AuthController
 
         return array_map(static function (array $row) use ($current): array {
             return [
+                'id' => (int)($row['id'] ?? 0),
                 'device' => UserAgent::describe((string)($row['user_agent'] ?? '')) ?: lang('auth.security_device_unknown'),
                 'ip' => (string)($row['ip'] ?? ''),
                 'added' => date('d.m.Y H:i', (int)($row['created_at'] ?? 0)),

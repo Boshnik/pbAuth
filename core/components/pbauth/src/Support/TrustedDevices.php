@@ -265,7 +265,7 @@ class TrustedDevices
 
     /**
      * Оставляет пользователю не больше `$limit` строк: лишние — самые старые
-     * по дате добавления. Сколько удалено.
+     * по дате добавления. Удаляет одним запросом `whereIn`. Сколько удалено.
      */
     public static function enforceLimit(int $userId, int $limit): int
     {
@@ -276,15 +276,43 @@ class TrustedDevices
             ->get();
 
         $extra = count($rows) - max(1, $limit);
-        $deleted = 0;
-        foreach ($rows as $row) {
-            if ($deleted >= $extra) {
-                break;
-            }
-            $deleted += (int)static::query()->where('id', (int)$row->id)->delete();
+        if ($extra <= 0) {
+            return 0;
         }
 
-        return $deleted;
+        $ids = [];
+        foreach ($rows as $row) {
+            if (count($ids) >= $extra) {
+                break;
+            }
+            $ids[] = (int)$row->id;
+        }
+
+        return (int)static::query()->whereIn('id', $ids)->delete();
+    }
+
+    /**
+     * Забывает одно доверенное устройство пользователя (только своё).
+     * Возвращает удалённую строку или null.
+     */
+    public static function remove(int $userId, int $id): ?array
+    {
+        if ($userId <= 0 || $id <= 0) {
+            return null;
+        }
+
+        try {
+            $row = static::query()->where('id', $id)->where('user_id', $userId)->first();
+            if (!$row || static::query()->where('id', $id)->where('user_id', $userId)->delete() < 1) {
+                return null;
+            }
+
+            return (array)$row;
+        } catch (\Throwable $e) {
+            static::log("[pbAuth] Доверенное устройство {$id} пользователя {$userId} не удалено: " . $e->getMessage());
+
+            return null;
+        }
     }
 
     /**

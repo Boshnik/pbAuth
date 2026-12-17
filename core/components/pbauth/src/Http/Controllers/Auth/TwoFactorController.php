@@ -85,7 +85,7 @@ class TwoFactorController extends AuthController
             ]);
         }
 
-        RateLimiter::clear(static::attemptsKey($user));
+        $this->clearCodeAttempts($user);
 
         // Атрибуты входа пришли с шага пароля: с ними сессия получает срок
         // cookie по «запомнить меня», как у процессора. Ожидание без них
@@ -127,6 +127,7 @@ class TwoFactorController extends AuthController
             return;
         }
 
+        Dispatcher::fire(Dispatcher::TRUSTED_DEVICE_ADDED, ['user' => $user]);
         $this->recordLogin($user, LoginLog::METHOD_TWO_FACTOR, LoginLog::TRUSTED_DEVICE_ADDED);
         SecurityNotice::send($user, SecurityNotice::TRUSTED_DEVICE_ADDED);
     }
@@ -152,30 +153,6 @@ class TwoFactorController extends AuthController
     protected static function attemptsKey($user): string
     {
         return 'pbauth_2fa:' . (int)$user->get('id');
-    }
-
-    /**
-     * Засчитывает попытку кода и говорит, можно ли его сверять.
-     *
-     * Счётчик по пользователю, а не по сессии: новая сессия иначе давала бы
-     * новые попытки. Один на вход и на подтверждение в профиле — иначе код
-     * перебирали бы там, где предел отдельный. Попытка засчитывается до
-     * сверки — так параллельные запросы не проскочат предел, и резервные коды
-     * считаются наравне с кодами приложения. Верный код счётчик сбрасывает
-     * (вызывающий).
-     */
-    protected function codeAttemptAllowed($user): bool
-    {
-        $maxAttempts = (int)Config::get('two_factor_attempts', 5);
-        if ($maxAttempts <= 0) {
-            return true;
-        }
-
-        $key = static::attemptsKey($user);
-        $lockout = max(1, (int)Config::get('two_factor_lockout', 900));
-
-        return !RateLimiter::tooManyAttempts($key, $maxAttempts)
-            && RateLimiter::hit($key, $lockout) <= $maxAttempts;
     }
 
     /* ------------------------------------------------------------------ */
@@ -222,6 +199,10 @@ class TwoFactorController extends AuthController
     {
         $this->guardEnabled();
 
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
         $request->validate(Config::rules('two_factor_enable'));
 
         $user = $this->modx->user;
@@ -264,6 +245,12 @@ class TwoFactorController extends AuthController
 
     public function disable(Request $request)
     {
+        $this->guardEnabled();
+
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
         $request->validate(Config::rules('two_factor_disable'));
 
         $user = $this->modx->user;
@@ -291,6 +278,12 @@ class TwoFactorController extends AuthController
 
     public function backupCodes(Request $request)
     {
+        $this->guardEnabled();
+
+        if ($refusal = $this->impersonationDenial()) {
+            return $refusal;
+        }
+
         $request->validate(Config::rules('two_factor_disable'));
 
         $user = $this->modx->user;
@@ -417,7 +410,13 @@ class TwoFactorController extends AuthController
         }
 
         if ($method === TwoFactorConfirm::PASSWORD) {
+            if (!$this->passwordAttemptAllowed($user)) {
+                return response()->error(lang('auth.password_confirm_too_many'), [], 429);
+            }
+
             if ($this->passwordMatches($user, $password)) {
+                $this->clearPasswordAttempts($user);
+
                 return null;
             }
 
@@ -436,7 +435,7 @@ class TwoFactorController extends AuthController
             ]);
         }
 
-        RateLimiter::clear(static::attemptsKey($user));
+        $this->clearCodeAttempts($user);
 
         return null;
     }

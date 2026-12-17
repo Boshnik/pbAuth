@@ -29,11 +29,16 @@ Route::middleware('guest')->group(function () {
     Route::post('/login/email/code', Controllers::action('email_login', 'code'))->name('emailLoginCode');
 
     // Вход ключом доступа (`passkeys_enabled`): выключено — контроллер отвечает 404.
-    Route::post('/login/passkey/options', Controllers::action('passkey', 'loginOptions'))->name('passkeyLoginOptions');
-    Route::post('/login/passkey', Controllers::action('passkey', 'login'))->name('passkeyLogin');
+    // Запросы шлёт passkeys.js без токена reCAPTCHA, поэтому снимаем g-recaptcha-v3.
+    Route::post('/login/passkey/options', Controllers::action('passkey', 'loginOptions'))
+        ->withoutMiddleware('g-recaptcha-v3')
+        ->name('passkeyLoginOptions');
+    Route::post('/login/passkey', Controllers::action('passkey', 'login'))
+        ->withoutMiddleware('g-recaptcha-v3')
+        ->name('passkeyLogin');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware('auth')->withoutMiddleware('g-recaptcha-v3')->group(function () {
     Route::get('/profile', Controllers::action('profile', 'show'))->name('pageProfile');
     Route::post('/profile', Controllers::action('profile', 'updateProfile'))->name('updateProfile');
     Route::get('/profile/email/confirm/{token}', Controllers::action('profile', 'confirmEmailChange'))->name('confirmEmailChange');
@@ -50,18 +55,27 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile/security', Controllers::action('security', 'show'))->name('pageSecurity');
     Route::post('/profile/security/logout-all', Controllers::action('security', 'logoutEverywhere'))->name('logoutEverywhere');
     Route::post('/profile/security/trusted-devices/forget', Controllers::action('security', 'forgetDevices'))->name('forgetTrustedDevices');
+    Route::post('/profile/security/trusted-devices/delete', Controllers::action('security', 'removeDevice'))->name('removeTrustedDevice');
 
     // Ключи доступа (`passkeys_enabled`): выключено — контроллер отвечает 404.
     Route::post('/profile/passkeys/options', Controllers::action('passkey', 'registerOptions'))->name('passkeyRegisterOptions');
     Route::post('/profile/passkeys', Controllers::action('passkey', 'register'))->name('passkeyRegister');
+    Route::post('/profile/passkeys/rename', Controllers::action('passkey', 'rename'))->name('passkeyRename');
     Route::post('/profile/passkeys/delete', Controllers::action('passkey', 'delete'))->name('passkeyDelete');
 
-    Route::get('/logout', Controllers::action('login', 'logout'))->name('logout');
+    Route::post('/logout', Controllers::action('login', 'logout'))->name('logout');
 });
 
+// Подтверждение почты: GET показывает страницу с кнопкой (сканеры ссылок не
+// сжигают одноразовый токен), POST подтверждает аккаунт и выполняет вход.
 Route::get('/verify-email/{token}', Controllers::action('auth', 'verifyEmail'))->name('verifyEmail');
+Route::post('/verify-email/confirm', Controllers::action('auth', 'confirmVerifyEmail'))
+    ->withoutMiddleware('g-recaptcha-v3')
+    ->name('verifyEmailConfirm');
 
 // Ссылка из письма входа — вне `guest`: вошедшего контроллер сам уводит туда
 // же, куда после входа, не тратя запрос.
 Route::get('/login/email/{token}', Controllers::action('email_login', 'link'))->name('emailLoginLink');
-Route::post('/login/email/confirm', Controllers::action('email_login', 'confirm'))->name('emailLoginConfirm');
+Route::post('/login/email/confirm', Controllers::action('email_login', 'confirm'))
+    ->withoutMiddleware('g-recaptcha-v3')
+    ->name('emailLoginConfirm');

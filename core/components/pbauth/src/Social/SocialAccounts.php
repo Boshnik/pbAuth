@@ -51,7 +51,10 @@ class SocialAccounts
             'avatar' => $socialUser->avatar,
             'properties' => $socialUser->raw,
         ]);
-        $account->save();
+
+        if (!$account->exists || $account->isDirty()) {
+            $account->save();
+        }
 
         return $account;
     }

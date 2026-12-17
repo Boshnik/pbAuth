@@ -1,6 +1,9 @@
 <form class="border rounded-4 p-5" action="{route 'login'}" method="post" pb-form>
     <input type="hidden" name="_token" value="{csrf_token}">
     <input type="hidden" name="honeypot" value="">
+    {if $redirect}
+        <input type="hidden" name="redirect" value="{$redirect|escape}">
+    {/if}
 
     <h3 class="text-center">{lang 'auth.form_login_title'}</h3>
     <p class="text-center px-5">{lang 'auth.form_login_subtitle'}</p>

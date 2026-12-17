@@ -12,4 +12,5 @@ Route::get('/impersonate/{id}', Controllers::action('impersonate', 'impersonate'
 // Возврат в админку с плашки на сайте. CSRF ставит PageBlocks; доступен только
 // в действующем режиме — это проверяет контроллер.
 Route::post('/impersonate/stop', Controllers::action('impersonate', 'stop'))
+    ->withoutMiddleware('g-recaptcha-v3')
     ->name('impersonateStop');

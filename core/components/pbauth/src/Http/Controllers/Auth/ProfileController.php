@@ -6,6 +6,7 @@ use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
 use Boshnik\PageBlocks\Support\Mail;
 use Boshnik\PbAuth\Models\PbaSocialAccount;
+use Boshnik\PbAuth\Support\AfterResponse;
 use Boshnik\PbAuth\Support\Avatar;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\EmailChange;
@@ -100,6 +101,24 @@ class ProfileController extends AuthController
             ]);
         }
 
+        // Новая почта в профиль сразу не пишется: она ждёт подтверждения
+        // ссылкой, ушедшей на неё. Проверяем ДО сохранения файла аватара,
+        // иначе при отказе (занята/лимит) загруженный файл остался бы сиротой.
+        $requestedEmail = '';
+        if (array_key_exists('email', $validated)
+            && EmailChange::differs((string)$profile->get('email'), (string)$validated['email'])) {
+            if ($refusal = $this->impersonationDenial()) {
+                return $refusal;
+            }
+
+            $requestedEmail = trim((string)$validated['email']);
+            $validated['email'] = $profile->get('email');
+
+            if ($error = $this->emailChangeDenial($requestedEmail, (int)$user->id)) {
+                return $error;
+            }
+        }
+
         // Путь к аватару ставит сервер, и только он. Форма присылает намерение
         // - файл или отметку «удалить», - а не путь: присланный путь означал
         // бы, что картинку в чужом профиле выбирает тот, кто отправил запрос.
@@ -112,19 +131,6 @@ class ProfileController extends AuthController
             $validated['photo'] = $photo['url'];
         } elseif ($request->input('delete_photo')) {
             $validated['photo'] = '';
-        }
-
-        // Новая почта в профиль сразу не пишется: она ждёт подтверждения
-        // ссылкой, ушедшей на неё. Остальные поля формы сохраняются как обычно.
-        $requestedEmail = '';
-        if (array_key_exists('email', $validated)
-            && EmailChange::differs((string)$profile->get('email'), (string)$validated['email'])) {
-            $requestedEmail = trim((string)$validated['email']);
-            $validated['email'] = $profile->get('email');
-
-            if ($error = $this->emailChangeDenial($requestedEmail, (int)$user->id)) {
-                return $error;
-            }
         }
 
         $user->fromArray($validated);
@@ -236,20 +242,29 @@ class ProfileController extends AuthController
             'profileUrl' => MODX_SITE_URL . 'profile',
         ];
 
-        Mail::to($email)
-            ->subject(lang('auth.email_change_subject'))
-            ->view('file:auth/chunks/email.confirmEmailChange', $data)
-            ->send();
-
-        // Владелец прежнего адреса должен узнать о попытке: если менял не он,
-        // у него есть сутки, чтобы войти и отменить.
         $oldEmail = filter_var($data['old_email'], FILTER_VALIDATE_EMAIL);
-        if ($oldEmail) {
-            Mail::to($oldEmail)
-                ->subject(lang('auth.email_change_notice_subject'))
-                ->view('file:auth/chunks/email.emailChangeRequested', $data)
-                ->send();
-        }
+
+        AfterResponse::run(static function () use ($email, $oldEmail, $data): void {
+            $confirm = Mail::to($email, $data['username'])
+                ->subject(lang('auth.email_change_subject'))
+                ->view('file:auth/chunks/email.confirmEmailChange', $data);
+            if (method_exists($confirm, 'context')) {
+                $confirm->context('pbauth.email_change');
+            }
+            $confirm->send();
+
+            // Владелец прежнего адреса должен узнать о попытке: если менял не он,
+            // у него есть сутки, чтобы войти и отменить.
+            if ($oldEmail) {
+                $notice = Mail::to($oldEmail, $data['username'])
+                    ->subject(lang('auth.email_change_notice_subject'))
+                    ->view('file:auth/chunks/email.emailChangeRequested', $data);
+                if (method_exists($notice, 'context')) {
+                    $notice->context('pbauth.email_change_notice');
+                }
+                $notice->send();
+            }
+        });
     }
 
     /**

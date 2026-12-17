@@ -56,7 +56,7 @@ foreach (['disable', 'backupCodes'] as $action) {
 preg_match('~function confirmOwner\(.*?\n    }\n~s', $controller, $m);
 $confirm = $m[0] ?? '';
 check('код считается тем же счётчиком, что при входе', str_contains($confirm, 'codeAttemptAllowed($user)'));
-check('верный код сбрасывает счётчик', str_contains($confirm, 'RateLimiter::clear(static::attemptsKey($user))'));
+check('верный код сбрасывает счётчик', str_contains($confirm, '$this->clearCodeAttempts($user)'));
 preg_match('~public function verify\(.*?\n    }\n~s', $controller, $m);
 check('вход считает попытки тем же методом', str_contains($m[0] ?? '', 'codeAttemptAllowed($user)'));
 check('страница знает, есть ли пароль', str_contains($controller, "'passwordless' => SocialAccounts::isPasswordless(\$user)"));

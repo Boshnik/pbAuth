@@ -57,7 +57,7 @@ class OnManagerPageBeforeRender extends Event
 
         $this->modx->regClientStartupHTMLBlock(
             '<script>Ext.ns("pbAuth");pbAuth.mgr='
-            . json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            . json_encode($config, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
             . ';</script>'
         );
 

@@ -38,6 +38,14 @@ class RegisterController extends AuthController
             return response()->error(lang('auth.register_ip_error'), [], 429);
         }
 
+        // Отдельный мягкий предел на число попыток до валидации: без него
+        // перебор логинов и почт через заведомо невалидный пароль не расходует
+        // `register_ip_limit`.
+        $limit = (int)Config::get('register_ip_limit', 0);
+        if ($limit > 0 && $this->throttled('pbauth_register_probe_ip:' . $request->ip(), max(15, $limit * 5), 3600)) {
+            return response()->error(lang('auth.register_ip_error'), [], 429);
+        }
+
         // До валидации: правила уникальности (у сайта они могут быть свои)
         // иначе отвергли бы логин или почту, которые держит мёртвая заявка.
         $this->releaseStaleRegistrations((string)$request->input('username'), (string)$request->input('email'));
@@ -135,7 +143,7 @@ class RegisterController extends AuthController
             AccountCleanup::forget($id);
             if ($user->remove()) {
                 $removed++;
-                $this->modx->log(\modX::LOG_LEVEL_ERROR, "[pbAuth] Удалён неподтверждённый аккаунт {$id} с истёкшей ссылкой: логин или почту заняла новая регистрация");
+                $this->modx->log(\modX::LOG_LEVEL_INFO, "[pbAuth] Удалён неподтверждённый аккаунт {$id} с истёкшей ссылкой: логин или почту заняла новая регистрация");
             }
         }
 

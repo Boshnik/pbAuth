@@ -373,4 +373,23 @@ return [
     'passkey_login_expired' => 'Time to sign in ran out. Please try again.',
     'security_method_passkey' => 'passkey',
     'security_method_passkey_two_factor' => 'passkey and confirmation code',
+
+    // sign out & email verification
+    'logout' => 'Sign out',
+    'verify_email_title' => 'Email verification',
+    'verify_email_invalid' => 'The verification link is invalid or has already been used.',
+    'verify_email_confirm_subtitle' => 'Click the button below to confirm your email address and sign in.',
+    'verify_email_confirm_submit' => 'Confirm email',
+    'verify_email_success' => 'Email confirmed.',
+
+    // profile guards, trusted devices & passkey rename
+    'impersonation_forbidden' => 'This action is not allowed while signed in as another user.',
+    'password_confirm_too_many' => 'Too many wrong password attempts. Please try again later.',
+    'security_trusted_remove_submit' => 'Remove',
+    'security_trusted_removed' => 'Trusted device removed.',
+    'security_trusted_not_found' => 'Trusted device not found.',
+    'passkeys_rename_submit' => 'Rename',
+    'passkeys_rename_prompt' => 'New passkey name',
+    'passkeys_renamed' => 'Passkey renamed.',
+    'passkeys_name_required' => 'Enter a passkey name.',
 ];

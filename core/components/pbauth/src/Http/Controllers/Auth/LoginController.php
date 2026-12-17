@@ -4,6 +4,7 @@ namespace Boshnik\PbAuth\Http\Controllers\Auth;
 
 use Boshnik\PageBlocks\Http\Request;
 use Boshnik\PbAuth\Events\Dispatcher;
+use Boshnik\PbAuth\Support\AfterResponse;
 use Boshnik\PbAuth\Support\Config;
 use Boshnik\PbAuth\Support\Impersonation;
 use Boshnik\PbAuth\Support\LoginLog;
@@ -13,10 +14,14 @@ use Boshnik\PbAuth\Support\SingleSession;
 
 class LoginController extends AuthController
 {
-    public function show()
+    /** Заглушка bcrypt для выравнивания времени ответа при неизвестном логине. */
+    protected const DUMMY_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+
+    public function show(Request $request)
     {
         return $this->page('auth', 'login', [
             'title' => lang('auth.login_title'),
+            'redirect' => $this->requestedRedirect($request),
         ]);
     }
 
@@ -32,6 +37,10 @@ class LoginController extends AuthController
 
         $user = $this->findLoginUser((string)$request->username);
         if (!$user) {
+            // Холостая сверка пароля выравнивает время ответа: без неё по
+            // задержке (1 мс против ~80 мс) видно, есть ли такой аккаунт.
+            password_verify((string)$request->password, static::DUMMY_HASH);
+
             return $this->invalidCredentials();
         }
 
@@ -64,12 +73,14 @@ class LoginController extends AuthController
         // знает — закрепляем сами. Режим менеджера под пользователем, если
         // сессия в нём была, к этому входу не относится.
         Impersonation::forget();
+        $this->regenerateSession();
         SingleSession::claim($user);
         LogoutEverywhere::stamp((int)$user->get('id'));
         $this->recordLogin($user, LoginLog::METHOD_PASSWORD);
-        // Пароль на руках только сейчас. Один раз на пароль, вход не держит
-        // дольше `password_leak_timeout` и ничем не меняет.
-        PasswordLeak::checkOnLogin($user, (string)$request->password);
+        // Пароль на руках только сейчас. Проверка идёт после ответа клиенту:
+        // результат нужен только на страницах профиля и вход не задерживает.
+        $plainPassword = (string)$request->password;
+        AfterResponse::run(static fn () => PasswordLeak::checkOnLogin($user, $plainPassword));
 
         Dispatcher::fire(Dispatcher::AFTER_LOGIN, ['user' => $user]);
 
@@ -102,28 +113,6 @@ class LoginController extends AuthController
         }
 
         return $this->findByPhone($login);
-    }
-
-    /**
-     * Пользователи профилей под условием, не больше двух: третий ничего не
-     * меняет — двоих уже достаточно, чтобы не выбирать.
-     */
-    protected function profileUsers(array $where): array
-    {
-        $users = [];
-
-        foreach ($this->modx->getIterator($this->profileClassKey, $where) as $profile) {
-            $user = $profile->getOne('User');
-            if ($user) {
-                $users[(int)$user->get('id')] = $user;
-            }
-
-            if (count($users) > 1) {
-                break;
-            }
-        }
-
-        return $users;
     }
 
     /**
@@ -223,7 +212,8 @@ class LoginController extends AuthController
         }
 
         // Здесь, а не после кода: дальше пароля в запросе уже не будет.
-        PasswordLeak::checkOnLogin($user, (string)$request->password);
+        $plainPassword = (string)$request->password;
+        AfterResponse::run(static fn () => PasswordLeak::checkOnLogin($user, $plainPassword));
 
         return response()->success('', $this->beginTwoFactor($user, $this->loginRedirect($request), $attributes));
     }
@@ -261,9 +251,9 @@ class LoginController extends AuthController
                 $profile->set('failedlogincount', 0);
                 $profile->set('blocked', 0);
                 $profile->save();
+            } else {
+                return $this->modx->lexicon('login_blocked_admin');
             }
-
-            return $this->modx->lexicon('login_blocked_admin');
         }
 
         if ($profile->get('blockedafter') > 0 && $profile->get('blockedafter') < time()) {
@@ -340,7 +330,9 @@ class LoginController extends AuthController
 
         Dispatcher::fire(Dispatcher::AFTER_LOGOUT, ['user' => $user]);
 
-        return redirect($this->redirectTo('logout'));
+        $target = $this->redirectTo('logout');
+
+        return request()->expectsJson() ? response()->success('', $target) : redirect($target);
     }
 
     /**

@@ -121,7 +121,7 @@ class LogoutEverywhere
             return;
         }
 
-        SingleSession::endSiteSession($user);
+        SingleSession::endSiteSession($user, $modx);
         unset($_SESSION[static::STARTED]);
         $_SESSION[static::REVOKED] = true;
     }
