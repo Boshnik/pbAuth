@@ -139,6 +139,7 @@ return [
     'social_github' => 'GitHub',
     'social_facebook' => 'Facebook',
     'social_telegram' => 'Telegram',
+    'social_vkid' => 'VK ID',
     'social_state_error' => 'Вход не завершился. Попробуйте ещё раз.',
     'social_failed' => 'Служба не подтвердила вашу личность. Попробуйте ещё раз.',
     'social_taken' => 'Этот аккаунт уже привязан к другому пользователю.',
@@ -392,4 +393,17 @@ return [
     'passkeys_rename_prompt' => 'Новое название ключа доступа',
     'passkeys_renamed' => 'Название ключа доступа обновлено.',
     'passkeys_name_required' => 'Укажите название ключа доступа.',
+
+    // самостоятельное удаление аккаунта
+    'account_delete_title' => 'Удаление аккаунта',
+    'account_delete_hint' => 'Аккаунт, привязанные соцсети, ключи доступа и история входов будут удалены без возможности восстановления.',
+    'account_delete_checkbox' => 'Я понимаю, что удаление аккаунта необратимо',
+    'account_delete_submit' => 'Удалить аккаунт',
+    'account_delete_confirm_required' => 'Подтвердите действие текущим паролем.',
+    'account_delete_fresh_hint' => 'Для удаления аккаунта нужен недавний вход (не раньше :minutes мин. назад).',
+    'account_delete_relogin' => 'Войдите заново, чтобы удалить аккаунт (подтверждение действует :minutes мин. после входа).',
+    'account_delete_sudo_denied' => 'Учётную запись администратора нельзя удалить со страницы профиля.',
+    'account_delete_denied' => 'Удаление аккаунта сейчас недоступно.',
+    'account_delete_failed' => 'Не удалось удалить аккаунт. Попробуйте позже.',
+    'account_delete_done' => 'Ваш аккаунт удалён.',
 ];

@@ -2,6 +2,7 @@
 /** @var MODX\Revolution\modX $modx */
 
 use Boshnik\PageBlocks\Routing\Route;
+use Boshnik\PageBlocks\View\ElementSources;
 
 $pbAuthPath = MODX_CORE_PATH . 'components/pbauth/';
 
@@ -36,6 +37,17 @@ if (file_exists($autoloadPath)) {
         }
     });
 }
+
+// Именованный источник шаблонов компонента (`pbauth:chunks/form.login`).
+// Регистрируется безусловно в bootstrap.php (до OnMODXInit и маршрутизации),
+// чтобы переходники в App/elements/auth/ и кэш Fenom всегда находили провайдер.
+if (class_exists(ElementSources::class)) {
+    ElementSources::register('pbauth', $pbAuthPath . 'elements/auth');
+}
+
+// Менеджерские маршруты вкладки безопасности регистрируются всегда, даже если
+// веб-роуты сайта переопределены файлом App/routes/auth.php.
+Route::addRoutesPath($pbAuthPath . 'routes/mgr', 'mgr');
 
 // Роуты сайта главнее. Копия auth.php, оставшаяся в App/ от прежних версий (или
 // правленая под сайт), продолжает работать вместе со своими контроллерами в

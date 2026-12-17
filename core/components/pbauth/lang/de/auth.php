@@ -139,6 +139,7 @@ return [
     'social_github' => 'GitHub',
     'social_facebook' => 'Facebook',
     'social_telegram' => 'Telegram',
+    'social_vkid' => 'VK ID',
     'social_state_error' => 'Die Anmeldung wurde nicht abgeschlossen. Bitte erneut versuchen.',
     'social_failed' => 'Der Dienst hat Ihre Identität nicht bestätigt. Bitte erneut versuchen.',
     'social_taken' => 'Dieses Konto ist bereits mit einem anderen Benutzer verknüpft.',
@@ -392,4 +393,17 @@ return [
     'passkeys_rename_prompt' => 'Neuer Name des Passkeys',
     'passkeys_renamed' => 'Passkey umbenannt.',
     'passkeys_name_required' => 'Geben Sie einen Namen für den Passkey ein.',
+
+    // Kontolöschung
+    'account_delete_title' => 'Konto löschen',
+    'account_delete_hint' => 'Ihr Konto, verknüpfte soziale Konten, Passkeys und der Anmeldeverlauf werden unwiderruflich gelöscht.',
+    'account_delete_checkbox' => 'Mir ist bewusst, dass das Löschen meines Kontos endgültig ist',
+    'account_delete_submit' => 'Konto löschen',
+    'account_delete_confirm_required' => 'Bestätigen Sie diese Aktion mit Ihrem aktuellen Passwort.',
+    'account_delete_fresh_hint' => 'Zum Löschen des Kontos ist eine kürzliche Anmeldung erforderlich (höchstens :minutes Min. alt).',
+    'account_delete_relogin' => 'Bitte melden Sie sich erneut an, um Ihr Konto zu löschen (gültig für :minutes Min. nach der Anmeldung).',
+    'account_delete_sudo_denied' => 'Administratorkonten können nicht über die Profilseite gelöscht werden.',
+    'account_delete_denied' => 'Das Löschen des Kontos ist derzeit nicht zulässig.',
+    'account_delete_failed' => 'Das Konto konnte nicht gelöscht werden. Bitte versuchen Sie es später erneut.',
+    'account_delete_done' => 'Ihr Konto wurde gelöscht.',
 ];

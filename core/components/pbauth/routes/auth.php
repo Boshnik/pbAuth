@@ -56,6 +56,7 @@ Route::middleware('auth')->withoutMiddleware('g-recaptcha-v3')->group(function (
     Route::post('/profile/security/logout-all', Controllers::action('security', 'logoutEverywhere'))->name('logoutEverywhere');
     Route::post('/profile/security/trusted-devices/forget', Controllers::action('security', 'forgetDevices'))->name('forgetTrustedDevices');
     Route::post('/profile/security/trusted-devices/delete', Controllers::action('security', 'removeDevice'))->name('removeTrustedDevice');
+    Route::post('/profile/security/delete-account', Controllers::action('security', 'deleteAccount'))->name('deleteAccount');
 
     // Ключи доступа (`passkeys_enabled`): выключено — контроллер отвечает 404.
     Route::post('/profile/passkeys/options', Controllers::action('passkey', 'registerOptions'))->name('passkeyRegisterOptions');

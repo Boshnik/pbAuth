@@ -17,14 +17,15 @@ class OnManagerPageBeforeRender extends Event
 {
     public function run(): void
     {
-        // Кнопку видит только тот, кому контроллер всё равно откроет вход, —
-        // менеджер с флагом sudo. Остальным она дала бы только «Недостаточно
-        // прав».
-        $impersonate = (bool)Config::get('impersonate_enabled', true) && $this->isSudo();
+        // Кнопку и вкладку безопасности видит только тот, кому контроллер
+        // откроет доступ — менеджер с флагом sudo.
+        $isSudo = $this->isSudo();
+        $impersonate = (bool)Config::get('impersonate_enabled', true) && $isSudo;
+        $securityPanel = (bool)Config::get('manager_security_panel', true) && $isSudo;
         $userPage = trim((string)$this->modx->getOption('pbauth_user_page', null, ''));
 
-        // Обе возможности выключены — грузить нечего.
-        if (!$impersonate && $userPage === '') {
+        // Все возможности выключены — грузить нечего.
+        if (!$impersonate && !$securityPanel && $userPage === '') {
             return;
         }
 
@@ -41,18 +42,41 @@ class OnManagerPageBeforeRender extends Event
 
         $this->modx->lexicon->load('pbauth:default');
 
+        $lang = [
+            'impersonate' => $this->modx->lexicon('pbauth_impersonate'),
+            'view' => $this->modx->lexicon('pbauth_user_page_view'),
+        ];
+
+        if ($securityPanel) {
+            foreach ([
+                'security_tab', 'security_refresh', 'security_loading', 'security_error',
+                'security_2fa_title', 'security_2fa_on', 'security_2fa_off',
+                'security_2fa_backup_left', 'security_2fa_reset', 'security_2fa_reset_confirm',
+                'security_password_leaked',
+                'security_sessions_title', 'security_logout_everywhere', 'security_logout_confirm',
+                'security_trusted_count', 'security_trusted_forget', 'security_trusted_forget_confirm',
+                'security_passkeys_title', 'security_passkeys_empty',
+                'security_passkey_delete', 'security_passkey_delete_confirm',
+                'security_social_title', 'security_social_empty',
+                'security_social_unlink', 'security_social_unlink_confirm',
+                'security_log_title', 'security_log_empty',
+                'security_col_date', 'security_col_event', 'security_col_method',
+                'security_col_ip', 'security_col_device',
+            ] as $key) {
+                $lang[$key] = $this->modx->lexicon('pbauth_' . $key);
+            }
+        }
+
         $config = [
             'impersonate' => $impersonate,
             // Без метки /impersonate/{id} отвечает 403 (см. ImpersonateToken).
             'impersonateToken' => $impersonate ? ImpersonateToken::issue() : '',
+            'securityPanel' => $securityPanel,
             'userPage' => $userPage,
             // На странице пользователя шаблон может содержать {username}, а из
             // ExtJS его достать неоткуда — подставляем здесь.
             'username' => $this->currentUsername(),
-            'lang' => [
-                'impersonate' => $this->modx->lexicon('pbauth_impersonate'),
-                'view' => $this->modx->lexicon('pbauth_user_page_view'),
-            ],
+            'lang' => $lang,
         ];
 
         $this->modx->regClientStartupHTMLBlock(

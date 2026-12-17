@@ -379,9 +379,9 @@ class Passkeys
     /**
      * Ключи пользователя, недавно использованные сверху.
      */
-    public static function listFor(int $userId): array
+    public static function listFor(int $userId, bool $force = false): array
     {
-        if ($userId <= 0 || !static::enabled()) {
+        if ($userId <= 0 || (!$force && !static::enabled())) {
             return [];
         }
 
@@ -529,9 +529,9 @@ class Passkeys
      * Удаляет ключ пользователя — только свой. Строка удалённого ключа или
      * null, если такого у него нет.
      */
-    public static function remove(int $userId, int $id): ?array
+    public static function remove(int $userId, int $id, bool $force = false): ?array
     {
-        if ($userId <= 0 || $id <= 0 || !static::enabled()) {
+        if ($userId <= 0 || $id <= 0 || (!$force && !static::enabled())) {
             return null;
         }
 

@@ -97,6 +97,20 @@ class LogoutEverywhere
     }
 
     /**
+     * Объявляет недействительными абсолютно все сессии пользователя (включая
+     * вошедшие в текущую секунду), не трогая $_SESSION вызывающего. Используется
+     * для принудительного завершения сессий из менеджера MODX.
+     */
+    public static function revokeAll(int $userId, ?int $now = null): void
+    {
+        if ($userId <= 0) {
+            return;
+        }
+
+        UserState::revokeSessions($userId, ($now ?? time()) + 1);
+    }
+
+    /**
      * Проверка на каждом запросе сайта. Строку `pba_user_state` читает через
      * память UserState — тот же запрос, что у SingleSession.
      */

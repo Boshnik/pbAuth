@@ -139,6 +139,7 @@ return [
     'social_github' => 'GitHub',
     'social_facebook' => 'Facebook',
     'social_telegram' => 'Telegram',
+    'social_vkid' => 'VK ID',
     'social_state_error' => 'The sign-in did not complete. Please try again.',
     'social_failed' => 'The service did not confirm your identity. Please try again.',
     'social_taken' => 'That account is already linked to another user.',
@@ -392,4 +393,17 @@ return [
     'passkeys_rename_prompt' => 'New passkey name',
     'passkeys_renamed' => 'Passkey renamed.',
     'passkeys_name_required' => 'Enter a passkey name.',
+
+    // self-service account deletion
+    'account_delete_title' => 'Delete account',
+    'account_delete_hint' => 'Your account, linked social accounts, passkeys, and login history will be permanently deleted.',
+    'account_delete_checkbox' => 'I understand that deleting my account is permanent',
+    'account_delete_submit' => 'Delete account',
+    'account_delete_confirm_required' => 'Confirm this action with your current password.',
+    'account_delete_fresh_hint' => 'Deleting your account requires a recent sign-in (within the last :minutes min.).',
+    'account_delete_relogin' => 'Please sign in again to delete your account (confirmation is valid for :minutes min. after sign-in).',
+    'account_delete_sudo_denied' => 'Administrator accounts cannot be deleted from the profile page.',
+    'account_delete_denied' => 'Account deletion is currently not allowed.',
+    'account_delete_failed' => 'Could not delete the account. Please try again later.',
+    'account_delete_done' => 'Your account has been deleted.',
 ];

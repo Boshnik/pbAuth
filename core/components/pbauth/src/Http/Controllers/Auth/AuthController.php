@@ -172,7 +172,11 @@ class AuthController extends Controller
      */
     protected function securityPageAvailable(): bool
     {
-        return LoginLog::enabled() || LogoutEverywhere::enabled() || TrustedDevices::enabled() || Passkeys::enabled();
+        return LoginLog::enabled()
+            || LogoutEverywhere::enabled()
+            || TrustedDevices::enabled()
+            || (bool)Config::get('account_deletion_enabled', false)
+            || Passkeys::enabled();
     }
 
     /**

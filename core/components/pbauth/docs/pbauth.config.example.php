@@ -151,6 +151,15 @@ return [
     // 'confirm_password_attempts' => 10,
     // 'confirm_password_lockout'  => 900,
 
+    // Вкладка «Безопасность (pbAuth)» в менеджере MODX (только sudo).
+    // 'manager_security_panel' => true,
+
+    // Самостоятельное удаление аккаунта на странице «Безопасность» (выключено
+    // по умолчанию). Слушатель Dispatcher::BEFORE_ACCOUNT_DELETE может вернуть
+    // false или строку с причиной, чтобы запретить удаление.
+    // 'account_deletion_enabled' => false,
+    // 'redirects' => ['account_deleted' => '/'],
+
     // Подмена контроллера: класс сайта наследует поставочный и переопределяет
     // нужные методы. Роуты компонента начинают вести в него сами.
     'controllers' => [
@@ -166,6 +175,8 @@ return [
         //     // Facebook не сообщает, проверял ли он почту; true — доверять ей.
         //     'facebook' => ['client_id' => '', 'client_secret' => '', 'trust_email' => false],
         //     'telegram' => ['bot_name' => '', 'bot_token' => ''],
+        //     // VK ID (OAuth 2.1 + PKCE): достаточно client_id.
+        //     'vkid'     => ['client_id' => '', 'trust_email' => false],
         // ],
     ],
 

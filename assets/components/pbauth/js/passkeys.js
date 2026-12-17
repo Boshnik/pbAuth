@@ -29,6 +29,8 @@
     var supported = !!(window.PublicKeyCredential && navigator.credentials
         && typeof navigator.credentials.create === 'function'
         && typeof navigator.credentials.get === 'function');
+    var conditionalController = null;
+    var conditionalButton = null;
 
     function toBuffer(value) {
         var base64 = String(value || '').replace(/-/g, '+').replace(/_/g, '/');
@@ -279,22 +281,19 @@
         return new URLSearchParams(window.location.search).get('redirect') || '';
     }
 
-    async function login(button) {
+    function abortConditional() {
+        if (conditionalController) {
+            try {
+                conditionalController.abort();
+            } catch (e) {
+            }
+            conditionalController = null;
+            conditionalButton = null;
+        }
+    }
+
+    async function submitAssertion(button, credential) {
         var form = button.closest('form');
-        var options = await post(button.getAttribute('data-options'), {}, form);
-        if (!options.ok || !options.data.publicKey) {
-            say(button, options.data.message || text(button, 'failed'), false);
-            return;
-        }
-
-        var credential;
-        try {
-            credential = await navigator.credentials.get({ publicKey: requestOptions(options.data.publicKey) });
-        } catch (error) {
-            say(button, browserError(button, error, false), false);
-            return;
-        }
-
         var response = credential.response;
         var result = await post(button.getAttribute('data-submit'), {
             id: toBase64url(credential.rawId),
@@ -310,6 +309,97 @@
             return;
         }
         say(button, result.data.message || text(button, 'failed'), false);
+    }
+
+    async function startConditional(button) {
+        if (!supported || !button || conditionalButton === button) {
+            return;
+        }
+        if (typeof PublicKeyCredential.isConditionalMediationAvailable !== 'function') {
+            return;
+        }
+
+        var form = button.closest('form');
+        if (!form || !form.querySelector('input[autocomplete~="webauthn"]')) {
+            return;
+        }
+
+        var available = false;
+        try {
+            available = await PublicKeyCredential.isConditionalMediationAvailable();
+        } catch (e) {
+            available = false;
+        }
+        if (!available) {
+            return;
+        }
+
+        abortConditional();
+        var controller = typeof AbortController === 'function' ? new AbortController() : null;
+        conditionalController = controller;
+        conditionalButton = button;
+
+        var options;
+        try {
+            options = await post(button.getAttribute('data-options'), {}, form);
+        } catch (e) {
+            if (conditionalButton === button) {
+                conditionalController = null;
+                conditionalButton = null;
+            }
+            return;
+        }
+
+        if (!options.ok || !options.data.publicKey || conditionalButton !== button) {
+            if (conditionalButton === button) {
+                conditionalController = null;
+                conditionalButton = null;
+            }
+            return;
+        }
+
+        var getOpts = {
+            publicKey: requestOptions(options.data.publicKey),
+            mediation: 'conditional'
+        };
+        if (controller) {
+            getOpts.signal = controller.signal;
+        }
+
+        try {
+            var credential = await navigator.credentials.get(getOpts);
+            if (credential) {
+                await submitAssertion(button, credential);
+            }
+        } catch (error) {
+            // AbortError / NotAllowedError при отмене автоподстановки — штатное завершение.
+        } finally {
+            if (conditionalButton === button) {
+                conditionalController = null;
+                conditionalButton = null;
+            }
+        }
+    }
+
+    async function login(button) {
+        abortConditional();
+
+        var form = button.closest('form');
+        var options = await post(button.getAttribute('data-options'), {}, form);
+        if (!options.ok || !options.data.publicKey) {
+            say(button, options.data.message || text(button, 'failed'), false);
+            return;
+        }
+
+        var credential;
+        try {
+            credential = await navigator.credentials.get({ publicKey: requestOptions(options.data.publicKey) });
+        } catch (error) {
+            say(button, browserError(button, error, false), false);
+            return;
+        }
+
+        await submitAssertion(button, credential);
     }
 
     async function guarded(el, job) {
@@ -335,7 +425,26 @@
         document.querySelectorAll('[data-passkey-unsupported]').forEach(function (el) {
             el.hidden = supported;
         });
+        if (supported) {
+            var autoBtn = document.querySelector('[data-passkey-login][data-passkey-conditional]');
+            if (autoBtn) {
+                startConditional(autoBtn);
+            }
+        }
     }
+
+    // Для модальной формы входа запускаем Conditional UI лениво (при первом
+    // фокусе в поле логина), чтобы не тратить запросы и лимит IP на обычных страницах.
+    document.addEventListener('focusin', function (event) {
+        if (!supported || !event.target || !event.target.matches('input[autocomplete~="webauthn"]')) {
+            return;
+        }
+        var form = event.target.closest('form');
+        var button = form && form.querySelector('[data-passkey-login]');
+        if (button) {
+            startConditional(button);
+        }
+    });
 
     document.addEventListener('submit', function (event) {
         var form = event.target.closest('[data-passkey-register], [data-passkey-rename], [data-passkey-delete]');

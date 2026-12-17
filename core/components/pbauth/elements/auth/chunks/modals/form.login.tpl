@@ -15,7 +15,7 @@
 
     <div class="form-group mb-3">
         <label class="mb-2" for="modal_login_username">{lang 'auth.field_login'}</label>
-        <input type="text" name="username" id="modal_login_username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" autocomplete="username" required>
+        <input type="text" name="username" id="modal_login_username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" autocomplete="username webauthn" required>
         <span class="invalid-feedback" data-error="username">{$errors.username|escape}</span>
     </div>
 

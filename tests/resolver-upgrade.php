@@ -95,6 +95,7 @@ function emptyReport(): array
 }
 
 $shipped = '{$user.username|escape}';
+$expectedStub = "{include 'pbauth:chunks/form.login'}\n";
 $ours = '{$user.username}';
 $edited = '<div class="site">{$user.username}</div>';
 $relative = 'elements/auth/chunks/form.login.tpl';
@@ -106,10 +107,10 @@ $manifest = [];
 $report = emptyReport();
 pbauthCopyMissing($source, $targetDir, 'elements', $manifest, $report, true);
 
-check('файл скопирован', is_file($targetPath), 'установка осталась бы пустой');
-check('содержимое поставочное', @file_get_contents($targetPath) === $shipped);
+check('файл создан переходником', is_file($targetPath), 'установка осталась бы пустой');
+check('содержимое — переходник pbauth:', @file_get_contents($targetPath) === $expectedStub, (string) @file_get_contents($targetPath));
 check('счётчик copied равен 1', $report['copied'] === 1, "получено {$report['copied']}");
-check('путь попал в манифест', ($manifest[$relative] ?? '') === sha1($shipped));
+check('путь попал в манифест с хешем переходника', ($manifest[$relative] ?? '') === sha1($expectedStub));
 check('файл не назван оставленным', $report['kept'] === [], 'лог обвинил бы сайт зря');
 
 echo PHP_EOL, '--- Случай 2: наша нетронутая копия ---', PHP_EOL;
@@ -121,15 +122,14 @@ $manifest = [$relative => sha1($ours)];
 $report = emptyReport();
 pbauthCopyMissing($source, $targetDir, 'elements', $manifest, $report, true);
 
-// Главное утверждение: ровно его отсутствие и означало, что правки
-// безопасности не доедут ни до одного обновляемого сайта.
+// Главное утверждение: нетронутая старая копия переводится на переходник.
 check(
-    'upgrade перезаписал своей поставочной',
-    @file_get_contents($targetPath) === $shipped,
-    'правки версии до сайта не доехали'
+    'upgrade заменил старую копию переходником',
+    @file_get_contents($targetPath) === $expectedStub,
+    'переход на ElementSources не сработал'
 );
 check('счётчик updated равен 1', $report['updated'] === 1, "получено {$report['updated']}");
-check('хеш в манифесте обновлён', ($manifest[$relative] ?? '') === sha1($shipped));
+check('хеш в манифесте обновлён', ($manifest[$relative] ?? '') === sha1($expectedStub));
 check('файл не назван оставленным', $report['kept'] === [], 'своя копия не файл сайта');
 
 // Установка - не обновление: там перезаписывать нечего, и трогать существующий
@@ -171,8 +171,9 @@ pbauthCopyMissing($source, $targetDir, 'elements', $manifest, $report, true);
 check('без манифеста правка тоже цела', @file_get_contents($targetPath) === $edited);
 check('файл назван оставленным', $report['kept'] === [$relative]);
 
-echo PHP_EOL, '--- Копия, уже совпадающая с поставочной ---', PHP_EOL;
+echo PHP_EOL, '--- Копия, совпадающая с поставочной или уже переходник ---', PHP_EOL;
 
+// Старая полная копия без манифеста при upgrade переводится на переходник.
 [$source, $targetDir, $targetPath] = stage($root, $shipped);
 mkdir(dirname($targetPath), 0777, true);
 file_put_contents($targetPath, $shipped);
@@ -180,9 +181,55 @@ $manifest = [];
 $report = emptyReport();
 pbauthCopyMissing($source, $targetDir, 'elements', $manifest, $report, true);
 
-check('путь подхвачен в манифест', ($manifest[$relative] ?? '') === sha1($shipped), 'деинсталляция бы его не унесла');
-check('перезаписи не было', $report['updated'] === 0, "получено {$report['updated']}");
+check('полная поставочная копия без манифеста переведена на переходник', @file_get_contents($targetPath) === $expectedStub);
+check('путь попал в манифест с хешем переходника', ($manifest[$relative] ?? '') === sha1($expectedStub));
+check('счётчик updated равен 1', $report['updated'] === 1, "получено {$report['updated']}");
 check('оставленным не назван', $report['kept'] === [], 'лог обвинил бы сайт зря');
+
+// Уже переходник без манифеста — подхватывается в манифест без перезаписи.
+[$source, $targetDir, $targetPath] = stage($root, $shipped);
+mkdir(dirname($targetPath), 0777, true);
+file_put_contents($targetPath, $expectedStub);
+$manifest = [];
+$report = emptyReport();
+pbauthCopyMissing($source, $targetDir, 'elements', $manifest, $report, true);
+
+check('переходник без манифеста подхвачен в манифест', ($manifest[$relative] ?? '') === sha1($expectedStub));
+check('перезаписи переходника не было', $report['updated'] === 0, "получено {$report['updated']}");
+check('оставленным не назван', $report['kept'] === []);
+
+echo PHP_EOL, '--- Переходник переводов (lang/) ---', PHP_EOL;
+
+rmrf($root);
+$langSource = $root . '/components/pbauth/lang';
+$langTarget = $root . '/App/lang';
+mkdir($langSource . '/ru', 0777, true);
+file_put_contents($langSource . '/ru/auth.php', "<?php return ['a' => 'base-a', 'b' => 'base-b'];\n");
+
+$manifest = [];
+$report = emptyReport();
+pbauthCopyMissing($langSource, $langTarget, 'lang', $manifest, $report, false);
+
+$langStubPath = $langTarget . '/ru/auth.php';
+$langStubBody = (string) @file_get_contents($langStubPath);
+check('переходник lang создан', is_file($langStubPath));
+check('переходник lang использует array_replace и is_file', str_contains($langStubBody, 'array_replace') && str_contains($langStubBody, 'is_file'));
+check('bootstrap.php регистрирует источник pbauth', str_contains((string) file_get_contents(__DIR__ . '/../core/components/pbauth/bootstrap.php'), "ElementSources::register('pbauth'"));
+
+// Проверяем живой require переходника: слияние базовых и переопределённых ключей
+// и безопасный fallback при удалённом компоненте.
+if (!defined('MODX_CORE_PATH')) {
+    define('MODX_CORE_PATH', $root . '/');
+}
+$evalStub = str_replace('MODX_CORE_PATH', var_export($root . '/', true), $langStubBody);
+$customStub = str_replace("[\n]);", "[\n    'b' => 'site-b',\n]);", $evalStub);
+$tmpMerged = $root . '/merged.php';
+file_put_contents($tmpMerged, $customStub);
+$merged = require $tmpMerged;
+check('переходник lang подтягивает новые ключи и сохраняет правку сайта', $merged === ['a' => 'base-a', 'b' => 'site-b'], var_export($merged, true));
+unlink($langSource . '/ru/auth.php');
+$afterUninstall = require $tmpMerged;
+check('после удаления компонента переходник lang не падает', $afterUninstall === ['b' => 'site-b'], var_export($afterUninstall, true));
 
 echo PHP_EOL, '--- Оставленные файлы называются в логе ---', PHP_EOL;
 

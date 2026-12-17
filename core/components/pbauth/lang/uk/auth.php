@@ -139,6 +139,7 @@ return [
     'social_github' => 'GitHub',
     'social_facebook' => 'Facebook',
     'social_telegram' => 'Telegram',
+    'social_vkid' => 'VK ID',
     'social_state_error' => 'Вхід не завершився. Спробуйте ще раз.',
     'social_failed' => 'Служба не підтвердила вашу особу. Спробуйте ще раз.',
     'social_taken' => 'Цей акаунт уже прив’язано до іншого користувача.',
@@ -392,4 +393,17 @@ return [
     'passkeys_rename_prompt' => 'Нова назва ключа доступу',
     'passkeys_renamed' => 'Назву ключа доступу оновлено.',
     'passkeys_name_required' => 'Вкажіть назву ключа доступу.',
+
+    // самостійне видалення акаунту
+    'account_delete_title' => 'Видалення акаунту',
+    'account_delete_hint' => 'Акаунт, прив\'язані соцмережі, ключі доступу та історію входів буде видалено без можливості відновлення.',
+    'account_delete_checkbox' => 'Я розумію, що видалення акаунту незворотне',
+    'account_delete_submit' => 'Видалити акаунт',
+    'account_delete_confirm_required' => 'Підтвердьте дію поточним паролем.',
+    'account_delete_fresh_hint' => 'Для видалення акаунту потрібен нещодавній вхід (не раніше :minutes хв. тому).',
+    'account_delete_relogin' => 'Увійдіть знову, щоб видалити акаунт (підтвердження діє :minutes хв. після входу).',
+    'account_delete_sudo_denied' => 'Обліковий запис адміністратора не можна видалити зі сторінки профілю.',
+    'account_delete_denied' => 'Видалення акаунту зараз недоступне.',
+    'account_delete_failed' => 'Не вдалося видалити акаунт. Спробуйте пізніше.',
+    'account_delete_done' => 'Ваш акаунт видалено.',
 ];

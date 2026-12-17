@@ -55,6 +55,10 @@ class Dispatcher
     public const PASSKEY_ADDED = 'pbAuthPasskeyAdded';
     public const PASSKEY_REMOVED = 'pbAuthPasskeyRemoved';
 
+    /** Самостоятельное удаление аккаунта пользователем (до и после удаления). */
+    public const BEFORE_ACCOUNT_DELETE = 'pbAuthBeforeAccountDelete';
+    public const AFTER_ACCOUNT_DELETE = 'pbAuthAfterAccountDelete';
+
     protected static ?self $instance = null;
 
     protected array $listeners = [];

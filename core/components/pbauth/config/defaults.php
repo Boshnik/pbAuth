@@ -135,6 +135,11 @@ return [
         'trusted_device_delete' => [
             'id' => 'required|integer',
         ],
+        'account_delete' => [
+            'password' => 'nullable|string',
+            'code' => 'nullable|string|min:6|max:12',
+            'confirm' => 'required',
+        ],
         // Ответ браузера на вход ключом, base64url. `userHandle` обязателен:
         // ключ без логина обязан назвать своего пользователя.
         'passkey_login' => [
@@ -201,6 +206,7 @@ return [
         'logout' => '/',
         'reset_password' => '/',
         'verify_email' => '/',
+        'account_deleted' => '/',
         'impersonate' => '/',
         // «Вернуться в админку» с плашки. Пусто — страница пользователя в
         // менеджере (`manager_url?a=security/user/update&id=…`); `{id}` в
@@ -211,6 +217,9 @@ return [
     // «Авторизоваться на сайте» из менеджера: кнопка в гриде пользователей и на
     // странице пользователя. Работает только для менеджеров с флагом sudo.
     'impersonate_enabled' => true,
+    // Вкладка «Безопасность (pbAuth)» на странице пользователя в менеджере MODX
+    // (сброс 2FA, выход везде, passkeys, соцсети, журнал входов; только sudo).
+    'manager_security_panel' => true,
     // Сколько секунд действует вход менеджера под пользователем. Режим
     // кончается и раньше: выход из панели, выход с сайта, любой обычный вход
     // в этой сессии. Кончился — сессия сайта под пользователем закрывается на
@@ -254,6 +263,10 @@ return [
     // проверка на каждом запросе вошедшего пользователя (+1 чтение строки
     // `pba_user_state`, общее с `single_session`). false убирает и то и другое.
     'logout_everywhere' => true,
+    // Самостоятельное удаление аккаунта на странице «Безопасность» (GDPR / 152-ФЗ).
+    // Выключено по умолчанию; требует подтверждения владельца и не допускает
+    // удаления sudo-пользователей или в режиме имперсонации.
+    'account_deletion_enabled' => false,
     // Смена пароля в профиле и сброс по ссылке закрывают остальные сессии,
     // текущая остаётся. Работает, только пока включён `logout_everywhere`.
     'logout_others_on_password_change' => true,
@@ -444,6 +457,9 @@ return [
             // него неподтверждённая, пока сайт не решит иначе `trust_email`.
             'facebook' => ['client_id' => '', 'client_secret' => '', 'trust_email' => false],
             'telegram' => ['bot_name' => '', 'bot_token' => ''],
+            // VK ID (OAuth 2.1 + PKCE): достаточно client_id; почта по умолчанию
+            // считается неподтверждённой (trust_email => false).
+            'vkid' => ['client_id' => '', 'trust_email' => false],
         ],
         // Свои драйверы: 'ключ' => Класс::class
         'drivers' => [],
@@ -466,6 +482,7 @@ return [
         'security' => \Boshnik\PbAuth\Http\Controllers\Auth\SecurityController::class,
         'email_login' => \Boshnik\PbAuth\Http\Controllers\Auth\EmailLoginController::class,
         'passkey' => \Boshnik\PbAuth\Http\Controllers\Auth\PasskeyController::class,
+        'manager_security' => \Boshnik\PbAuth\Http\Controllers\Mgr\SecurityController::class,
     ],
 
     // Слушатели событий. Ключи — константы Dispatcher.
@@ -491,5 +508,7 @@ return [
         Dispatcher::TRUSTED_DEVICES_FORGOTTEN => [],
         Dispatcher::PASSKEY_ADDED => [],
         Dispatcher::PASSKEY_REMOVED => [],
+        Dispatcher::BEFORE_ACCOUNT_DELETE => [],
+        Dispatcher::AFTER_ACCOUNT_DELETE => [],
     ],
 ];

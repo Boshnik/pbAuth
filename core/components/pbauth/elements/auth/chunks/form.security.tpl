@@ -193,13 +193,48 @@
 {/if}
 
 {if $logout_everywhere}
-    <form class="border border-danger rounded-4 p-4" action="{route 'logoutEverywhere'}" method="post" pb-form>
+    <form class="border border-danger rounded-4 p-4 mb-4" action="{route 'logoutEverywhere'}" method="post" pb-form>
         <input type="hidden" name="_token" value="{csrf_token}">
         <h5>{lang 'auth.security_logout_title'}</h5>
         <p class="small">{lang 'auth.security_logout_hint'}</p>
         <button type="submit" class="btn btn-danger">
             <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>
             <span role="status">{lang 'auth.security_logout_submit'}</span>
+        </button>
+    </form>
+{/if}
+
+{if $account_deletion_enabled?}
+    <form class="border border-danger rounded-4 p-4" action="{route 'deleteAccount'}" method="post" pb-form>
+        <input type="hidden" name="_token" value="{csrf_token}">
+        <h5 class="text-danger">{lang 'auth.account_delete_title'}</h5>
+        <p class="small text-muted">{lang 'auth.account_delete_hint'}</p>
+        <p class="form-message d-none" pb-message></p>
+        {if $account_deletion_password?}
+            <div class="form-group mb-3">
+                <label class="mb-2" for="delete_account_password">{lang 'auth.field_current_password'}</label>
+                <input type="password" name="password" id="delete_account_password" class="form-control" autocomplete="current-password">
+                <span class="invalid-feedback" data-error="password"></span>
+            </div>
+        {/if}
+        {if $account_deletion_code?}
+            <div class="form-group mb-3">
+                <label class="mb-2" for="delete_account_code">{if $account_deletion_password?}{lang 'auth.passkeys_code_or_label'}{else}{lang 'auth.passkeys_code_label'}{/if}</label>
+                <input type="text" name="code" id="delete_account_code" class="form-control" inputmode="numeric" autocomplete="one-time-code">
+                <span class="invalid-feedback" data-error="code"></span>
+            </div>
+        {/if}
+        {if !$account_deletion_password? && !$account_deletion_code?}
+            <p class="small text-muted">{lang('auth.account_delete_fresh_hint', ['minutes' => $account_deletion_fresh_minutes])|escape}</p>
+        {/if}
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" name="confirm" value="1" id="delete_account_confirm" required>
+            <label class="form-check-label" for="delete_account_confirm">{lang 'auth.account_delete_checkbox'}</label>
+            <span class="invalid-feedback" data-error="confirm"></span>
+        </div>
+        <button type="submit" class="btn btn-danger">
+            <span class="spinner spinner-border spinner-border-sm" pb-spinner style="display:none" aria-hidden="true"></span>
+            <span role="status">{lang 'auth.account_delete_submit'}</span>
         </button>
     </form>
 {/if}

@@ -203,18 +203,67 @@ function pbauthWriteManifest(string $file, array $manifest): void
 }
 
 /**
- * Раскладывает файлы и ведёт учёт того, что принадлежит компоненту.
+ * Генерирует содержимое переходника для файла в App/, или null, если файл
+ * нужно копировать напрямую.
+ *
+ * - Шаблоны (`elements/auth/*.tpl`) -> `{include 'pbauth:...'}`: сам шаблон
+ *   живёт в компоненте и подаётся источником `ElementSources` (`bootstrap.php`).
+ *   Сайт может заменить переходник своей разметкой или наследовать обёртку
+ *   через `{extends 'pbauth:templates/auth'}`.
+ * - Переводы (`lang/<locale>/<file>.php`) -> `array_replace(require ..., [])`:
+ *   сайт переопределяет отдельные ключи, а новые ключи из обновлений pbAuth
+ *   подхватываются автоматически. `is_file()` защищает сайт при деинсталляции.
+ */
+function pbauthProxyContent(string $relative): ?string
+{
+    if (preg_match('#^elements/auth/([a-zA-Z0-9_./-]+)\.tpl\z#', $relative, $m) === 1
+        && strpos($m[1], '..') === false
+    ) {
+        return "{include 'pbauth:" . $m[1] . "'}\n";
+    }
+
+    if (preg_match('#^(lang/[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+\.php)\z#', $relative, $m) === 1
+        && strpos($m[1], '..') === false
+    ) {
+        $exported = var_export('components/pbauth/' . $m[1], true);
+
+        return "<?php\n\n"
+            . "\$pbauthLang = MODX_CORE_PATH . {$exported};\n"
+            . "\$base = is_file(\$pbauthLang) ? require \$pbauthLang : [];\n\n"
+            . "return array_replace(is_array(\$base) ? \$base : [], [\n"
+            . "]);\n";
+    }
+
+    return null;
+}
+
+/**
+ * Записывает в App/ либо переходник (если $content !== null), либо копию файла.
+ */
+function pbauthWriteAppFile(string $sourcePath, string $targetPath, ?string $content): bool
+{
+    if ($content !== null) {
+        return file_put_contents($targetPath, $content) !== false;
+    }
+
+    return copy($sourcePath, $targetPath);
+}
+
+/**
+ * Раскладывает переходники/файлы и ведёт учёт того, что принадлежит компоненту.
  *
  * Три случая на каждый файл, и они не сводятся друг к другу:
  *
- *   - файла в App/ нет — копируется, путь с хешем идёт в манифест;
- *   - файл есть и это наша нетронутая копия (хеш совпал с манифестом) — при
- *     upgrade перезаписывается поставочным, при install остаётся как есть;
+ *   - файла в App/ нет — пишется переходник (или копия), путь с хешем идёт в манифест;
+ *   - файл есть и это наш нетронутый файл (хеш совпал с манифестом или с
+ *     поставочным файлом) — при upgrade заменяется актуальным переходником/копией,
+ *     при install остаётся как есть;
  *   - файл есть и правлен сайтом — остаётся, из манифеста вычёркивается (он
  *     теперь сайта) и попадает в `kept`, чтобы его назвали в логе.
  *
- * Файл, совпадающий с поставочным байт в байт, компонент считает своим даже без
- * записи в манифесте — так подхватываются установки, сделанные до его появления.
+ * Файл, уже совпадающий с актуальным переходником байт в байт, компонент
+ * считает своим даже без записи в манифесте — так подхватываются установки,
+ * сделанные без манифеста.
  */
 function pbauthCopyMissing(
     string $sourceDir,
@@ -240,15 +289,19 @@ function pbauthCopyMissing(
             ltrim(substr($file->getPathname(), strlen($sourceDir)), DIRECTORY_SEPARATOR)
         );
         $targetPath = $targetDir . substr($relative, strlen($prefix));
+        $proxy = pbauthProxyContent($relative);
+        $desiredHash = $proxy !== null ? sha1($proxy) : sha1_file($file->getPathname());
 
         if (!file_exists($targetPath)) {
             $targetFolder = dirname($targetPath);
             if (!is_dir($targetFolder)) {
                 mkdir($targetFolder, 0755, true);
             }
-            if (copy($file->getPathname(), $targetPath)) {
-                $manifest[$relative] = sha1_file($targetPath);
+            if (pbauthWriteAppFile($file->getPathname(), $targetPath, $proxy)) {
+                $manifest[$relative] = $desiredHash;
                 $report['copied']++;
+            } else {
+                $report['failed'][] = $relative;
             }
             continue;
         }
@@ -258,17 +311,21 @@ function pbauthCopyMissing(
 
         // Уже то же самое: перезаписывать нечего, но файл наш — числим в
         // манифесте, чтобы деинсталляция знала, что его можно унести.
-        if ($targetHash === $sourceHash) {
+        if ($targetHash === $desiredHash) {
             $manifest[$relative] = $targetHash;
             continue;
         }
 
-        if (isset($manifest[$relative]) && $manifest[$relative] === $targetHash) {
+        $isOurs = (isset($manifest[$relative]) && $manifest[$relative] === $targetHash)
+            || $targetHash === $sourceHash;
+
+        if ($isOurs) {
             if (!$isUpgrade) {
+                $manifest[$relative] = $targetHash;
                 continue;
             }
-            if (copy($file->getPathname(), $targetPath)) {
-                $manifest[$relative] = $sourceHash;
+            if (pbauthWriteAppFile($file->getPathname(), $targetPath, $proxy)) {
+                $manifest[$relative] = $desiredHash;
                 $report['updated']++;
             } else {
                 // Файл остался прежним, то есть без правок этой версии.

@@ -19,6 +19,7 @@ class DriverRegistry
         'github' => Drivers\GithubDriver::class,
         'facebook' => Drivers\FacebookDriver::class,
         'telegram' => Drivers\TelegramDriver::class,
+        'vkid' => Drivers\VkIdDriver::class,
     ];
 
     public static function make(string $provider): ?SocialDriver

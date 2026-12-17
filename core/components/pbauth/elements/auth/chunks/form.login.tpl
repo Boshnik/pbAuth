@@ -22,7 +22,7 @@
 
     <div class="form-group mb-3">
         <label class="mb-2" for="username">{lang 'auth.field_login'}</label>
-        <input type="text" name="username" id="username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" required>
+        <input type="text" name="username" id="username" class="form-control{if $errors.username} is-invalid{/if}" value="{$old_input.username|escape}" autocomplete="username webauthn" required>
         <span class="invalid-feedback" data-error="username">{$errors.username|escape}</span>
     </div>
 
@@ -31,7 +31,7 @@
             <label for="password">{lang 'auth.field_password'}</label>
             <a class="text-dark" href="{route 'pageForgotPassword'}">{lang 'auth.forgot_password'}</a>
         </div>
-        <input type="password" name="password" id="password" class="form-control{if $errors.password} is-invalid{/if}" required>
+        <input type="password" name="password" id="password" class="form-control{if $errors.password} is-invalid{/if}" autocomplete="current-password" required>
         <span class="invalid-feedback" data-error="password">{$errors.password|escape}</span>
     </div>
 
@@ -48,7 +48,7 @@
     {* Вход ключом доступа: кнопку показывает passkeys.js, если браузер
        умеет ключи. Логин и пароль для него не нужны. *}
     {if $passkeys_available?}
-        <button type="button" class="btn btn-outline-dark w-100 mt-3" data-passkey-login hidden
+        <button type="button" class="btn btn-outline-dark w-100 mt-3" data-passkey-login hidden data-passkey-conditional
                 data-options="{route 'passkeyLoginOptions'}" data-submit="{route 'passkeyLogin'}"
                 data-msg-cancelled="{lang('auth.passkey_login_cancelled')|escape}"
                 data-msg-failed="{lang('auth.passkey_login_failed')|escape}">
