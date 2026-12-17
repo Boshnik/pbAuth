@@ -1,29 +1,29 @@
 # pbAuth
 
-Login, registration, password recovery and user profile for sites built on
-[PageBlocks](https://pageblocks.pro) 3.
+Login, registration, password recovery, two-factor authentication, passkeys,
+social login and user profile for sites built on [PageBlocks](https://pageblocks.pro) 3.
 
 **📖 Documentation — [pbauth.pageblocks.pro](https://pbauth.pageblocks.pro)**
 ([English](https://pbauth.pageblocks.pro/docs/) ·
-[Русский](https://pbauth.pageblocks.pro/ru/docs/))
+[Русский](https://pbauth.pageblocks.pro/ru/docs/) ·
+[Українська](https://pbauth.pageblocks.pro/uk/docs/) ·
+[Deutsch](https://pbauth.pageblocks.pro/de/docs/))
 
-[DEMO](https://pbauth.boshnik.com/)
+[DEMO](https://pbauth-demo.pageblocks.pro/)
 
 ### Features
 
- - `/login`, `/register`, `/profile` answer right after install — no resources to create
- - password reset and password change
- - sign in by username, e-mail or phone number
- - registration with e-mail confirmation, and resending the link when it was lost
- - user profile with editable fields and avatar upload
- - adding users to groups
- - validation and error display through Fenom, CSRF protection, flash messages
- - registration form protection with Google reCAPTCHA v3 and a honeypot field
- - two-factor confirmation at login (TOTP), with backup codes
- - optional one-session-per-account: a new sign-in closes the previous one
- - sign in through Google, Yandex, Mail.ru, GitHub, Facebook and Telegram
- - "Log in as user" and "View on the site" buttons on users in the manager
- - fourteen events, replaceable controllers, everything configured from one file
+- `/login`, `/register`, `/profile` and `/profile/security` answer right after install — no resources to create
+- password reset, password change, confirmed email changes and `POST`-only `/logout` + `/verify-email/confirm`
+- sign in by username, e-mail or phone number
+- passwordless sign-in via **Passkeys (WebAuthn + Conditional UI)** and **Email Login** (magic link + 6-digit code)
+- **TOTP 2FA** with built-in server-side SVG QR codes, 8 backup codes, mandatory 2FA for user groups, and trusted devices
+- **Pwned Passwords** breach check (k-anonymity) on new passwords and asynchronously on login
+- login activity log, "Sign out everywhere", optional single-session mode, security notification emails, and opt-in self-service account deletion
+- **8 social providers** with zero third-party libraries: Google, Yandex, Mail.ru, GitHub, Facebook, Telegram, **VK ID (OAuth 2.1 + PKCE)** and **Sign in with Apple (OIDC + ES256 + RS256 JWKS)**
+- **MODX Manager tools** (for `sudo`): "View on the site", "Log in as user" (with return banner, TTL and security guards), and the **"Security (pbAuth)" tab** on user edit pages (reset 2FA, sign out everywhere, manage passkeys/social links, view login log)
+- **23 events** (`Dispatcher`), public **`Support\Auth` facade**, replaceable controllers, and one-file configuration
+- **`ElementSources` (`pbauth:`) proxy stubs** for templates and `array_replace` merge-loaders for translations (`ru`, `en`, `uk`, `de`)
 
 ### Quick start
 
@@ -31,77 +31,48 @@ Login, registration, password recovery and user profile for sites built on
 2. **System → System Settings**, filter `pageblocks`: set `pageblocks_routing`
    to **Route Only** or **Full API** — otherwise `/login` and `/register` answer
    "page not found".
-3. Enable `pageblocks_load_scripts` so the forms submit without a page reload
-   and errors highlight in place.
+3. Enable `pageblocks_load_scripts` so forms submit without a page reload and
+   errors highlight in place.
 4. Clear the site cache and open `/login`.
 
 Then add one of the shipped chunks to your site header —
 `{include 'file:auth/chunks/auth.tpl'}` for links to separate pages, or
-`{include 'file:auth/chunks/auth_modal.tpl'}` for modal windows. Both know
-whether the visitor is signed in.
+`{include 'file:auth/chunks/auth_modal.tpl'}` for modal windows.
 
-The social sign-in migration (`pba_social_accounts`) runs at install, inside the
-installer's PHP process through PageBlocks — `exec()` is not needed. With an
-older PageBlocks that cannot do that, the installer falls back to running
-`phinx` through `exec()`; where `exec()` is disabled as well, the log names the
-command to apply the migration by hand.
+Database migrations (`pba_social_accounts`, `pba_user_state`, `pba_login_log`,
+`pba_trusted_devices`, `pba_email_logins`, `pba_passkeys`) run automatically at
+install inside the installer's PHP process through PageBlocks — `exec()` is not
+needed.
 
 ### Configuration
 
-Create nothing — the installer puts a stub at `core/App/config/pbauth.php`, with
-every setting listed and commented out. The file belongs to the site; pbAuth only
-reads it, so an upgrade cannot overwrite it. Write **only what differs** from
-`core/components/pbauth/config/defaults.php`.
+The installer seeds a commented stub at `core/App/config/pbauth.php`. The file
+belongs to the site; pbAuth only reads it, so upgrades never overwrite it. Write
+**only what differs** from `core/components/pbauth/config/defaults.php`.
 
 ```php
 return [
-    'views'   => ['profile' => 'file:templates/profile'],
-    'rules'   => ['profile' => ['phone' => 'required|string', 'fullname' => null]],
+    'views' => ['profile' => 'file:templates/profile'],
+    'rules' => ['profile' => ['phone' => 'required|string', 'fullname' => null]],
+    'passkeys_enabled' => true,
     'listeners' => [
         \Boshnik\PbAuth\Events\Dispatcher::USER_SAVING => [MyExtendedFields::class],
     ],
 ];
 ```
 
-Dictionaries merge by key, lists are replaced whole. `rules` merges field by
-field: an unknown field is added, a known one replaced, `null` drops a shipped
-one.
-
-When the change is behaviour rather than data, hook an event —
-`pbAuthUserSaving`, `pbAuthAfterRegister`, `pbAuthAfterLogin`,
-`pbAuthAfterLogout`, `pbAuthAfterProfileUpdate`, `pbAuthAfterVerifyEmail`,
-`pbAuthAfterResetPassword`, `pbAuthAfterChangePassword` and six more. A listener
-is a class with `handle(array $params, string $event)` or any callable; an
-exception in one is logged and does not abort the action. The matching MODX
-system event fires as well, so plugins can listen too — but listeners in the
-config need no re-attaching after a deploy.
-
-When even that is not enough, subclass a shipped controller and name your class
-in `controllers` — the component's routes start pointing at it.
-
-Routes and controllers stay in the component, so a fix in them reaches every
-site on upgrade. What a site used to change by editing copied controllers is
-configuration now.
+Dictionaries merge recursively by key; lists are replaced whole. `rules` merges
+field by field (`null` drops a shipped field).
 
 ### Files and updates
 
-Templates and language files are copied into the site-owned `core/App/`: every
-site draws them differently and no amount of polymorphism helps there. Neither
-install nor upgrade ever overwrites an existing file — once it is in `App/`, it
-belongs to the site. What the installer actually placed is recorded in
-`core/App/.pbauth-installed.json` with hashes, and uninstall removes only the
-entries that still match, so anything you edited stays.
+`bootstrap.php` registers the `pbauth:` `ElementSources` provider pointing at
+`core/components/pbauth/elements/auth/`. The installer puts thin proxy stubs
+(`{include 'pbauth:...'}`) in `core/App/elements/auth/` and `array_replace`
+merge-loaders in `core/App/lang/{ru,en,uk,de}/auth.php`. Untouched files
+automatically receive fixes and new translation keys on upgrade; any file you
+edit stays yours and is never overwritten.
 
-If `core/App/routes/auth.php` exists, the site is left on the old layout
-entirely: its routes and its controllers in `App/Http/Controllers/Auth/` keep
-working and the component registers nothing, so no URI is served twice. An
-upgrade removes that file when it is still byte-identical to the shipped one;
-otherwise delete it yourself once your changes have moved into
-`App/config/pbauth.php`.
-
-### TODO
-
- - Sign in with Apple, VK ID
- - extract the sign-in and registration logic into a service with a public API,
-   and add snippets over it — today the logic lives in the controllers, so there
-   is no one-line call for a templater and nothing to unit-test without MODX
+If `core/App/routes/auth.php` exists (pre-1.1.0 layout), pbAuth leaves the site
+on its own web routes and does not register component web routes. Delete
+`App/routes/auth.php` after moving overrides into `App/config/pbauth.php`.
