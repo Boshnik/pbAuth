@@ -84,6 +84,37 @@
    login form (`passkeys_available`) and in the modal (placeholders
    `pbauth.passkey_login*`); no two-factor code unless `passkey_two_factor`;
    sign-in methods `passkey`, `passkey_two_factor`
+ - Passkeys Conditional UI (`autocomplete="username webauthn"`,
+   `mediation: 'conditional'`, `AbortController`) on `/login` and lazily on
+   `focusin` in the login modal; passkey renaming (`POST /profile/passkeys/rename`,
+   `passkeyRename`)
+ - individual trusted device removal (`POST /profile/security/trusted-devices/delete`,
+   `removeTrustedDevice`)
+ - OAuth 2.0 PKCE (`S256`) in `AbstractDriver`, enabled for Google, GitHub,
+   Yandex and VK ID
+ - Sign in with Apple driver (`AppleDriver`, key `apple`): ES256 `.p8` JWT
+   `client_secret`, RS256 `id_token` verification against Apple JWKS with
+   caching & key-rotation refresh, first-login name extraction, and one-time
+   60s cache handoff for `SameSite=Lax` `form_post` callbacks
+ - VK ID OAuth 2.1 + PKCE driver (`VkIdDriver`, key `vkid`)
+ - MODX Manager "Security (pbAuth)" user tab (`manager_security_panel`,
+   `routes/mgr/security.php`, `Mgr\SecurityController`): view 2FA status &
+   reset 2FA, sign out everywhere (`LogoutEverywhere::revokeAll`), forget
+   trusted devices, delete passkeys, unlink social accounts, view recent login
+   log (sudo + `modauth`)
+ - opt-in self-service account deletion (`account_deletion_enabled => false`,
+   `POST /profile/security/delete-account`, `deleteAccount`), blocked for sudo
+   and during impersonation, with owner confirmation and vetoable
+   `Dispatcher::BEFORE_ACCOUNT_DELETE` / `AFTER_ACCOUNT_DELETE` events
+ - public facade `Boshnik\PbAuth\Support\Auth` (`user`, `check`, `id`,
+   `isImpersonating`, `hasTwoFactor`, `providers`, `signOut`,
+   `logoutEverywhere`, `resetTwoFactor`, `loginUrl`)
+ - `Dispatcher` events `LOGOUT_EVERYWHERE`, `TRUSTED_DEVICE_ADDED`,
+   `TRUSTED_DEVICES_FORGOTTEN`, `PASSKEY_ADDED`, `PASSKEY_REMOVED`,
+   `BEFORE_ACCOUNT_DELETE`, `AFTER_ACCOUNT_DELETE`
+ - `ElementSources` registration (`pbauth:` in `bootstrap.php`) with thin proxy
+   stubs in `core/App/elements/auth/` (`{include 'pbauth:...'}`) and
+   `array_replace` merge-loaders in `core/App/lang/{ru,en,uk,de}/auth.php`
 
 ### Security
  - Telegram sign-in and linking require a session-bound `state`
@@ -134,6 +165,23 @@
  - a new e-mail in the profile is applied only from the link sent to it
    (`email_change_ttl` = one day, `email_change_limit` = 5 an hour); the old
    address is notified, the pending change can be cancelled
+ - `/logout` is now `POST`-only (CSRF protected); `/verify-email/{token}`
+   renders a confirmation page with a `POST` button (`form.verifyEmail.tpl`,
+   `verifyEmailConfirm`) so mail scanners cannot consume the one-time token
+ - `Cache-Control: no-store, private` and PageBlocks `ResponseCache::bypass()`
+   on all auth and profile pages; `session_regenerate_id(true)` on every sign-in
+ - Stored XSS fix in `OnManagerPageBeforeRender` (`JSON_HEX_*` encoding)
+ - destructive security actions (password/email change, 2FA, passkeys, social
+   link/unlink, trusted devices, logout everywhere, account deletion) are
+   blocked with 403 while impersonating; `ImpersonateController` also checks
+   `AccountAccess::check($manager)`
+ - dummy `password_verify()` on unknown login (timing side-channel), pre-validation
+   IP probe limit on `/register`, rate-limited password confirmation in profile
+   (`confirm_password_attempts`, `confirm_password_lockout`)
+ - SSRF protection with public-IP validation and DNS pinning (`CURLOPT_RESOLVE`)
+   when downloading social avatars; query strings stripped from OAuth error
+   logs; Facebook `access_token` moved to `Authorization: Bearer` header;
+   `SingleSession::endSiteSession()` resets `$modx->user` to anonymous
 
 ### Changed
  - `Totp::uri()` omits `algorithm`, `digits` and `period` when they equal the
@@ -146,6 +194,14 @@
  - regenerating backup codes writes only the code list
  - a free username for a social sign-up is found with one query instead of
    one query per attempt
+ - `PbaSocialAccount::$flushesResponseCache = false` and dirty-only saves so
+   social logins no longer flush the whole site ResponseCache
+ - security notices, email-change mails, on-login HIBP checks and social avatar
+   downloads run asynchronously after the response via `AfterResponse::run()`;
+   all mails tag `Mail::context('pbauth.*')`
+ - `UserState::update()` uses single `upsert()`, `TrustedDevices::enforceLimit()`
+   deletes in one `whereIn()`, `Passkeys::countFor()` uses `COUNT(*)`, and
+   `passkeys.js` URL is versioned via `asset()` / `filemtime`
 
 ### Fixed
  - sign-out also closes the additional contexts it signed in to
@@ -176,6 +232,12 @@
    on a site in a subdirectory
  - the sign-in page explains why a session was closed by `single_session`
    (the message was lost with the session MODX destroys)
+ - `LoginController::checkIsBlocked()` missing `else` fallthrough after
+   unblocking expired `blockeduntil`
+ - `SocialController::saveEmail()` now returns JSON for AJAX `pb-form`,
+   `form.login.tpl` forwards `?redirect=`, double `htmlspecialchars()` removed
+   from verification e-mail, avatar upload happens after email-change checks,
+   and `Dispatcher::call()` supports string callables
 
 ### Removed
  - `ConfirmPasswordController`, routes `/confirm-password`
@@ -253,6 +315,12 @@
    `passkey_login_*`, `security_*_passkey_*`, `security_method_passkey*`;
    `form.security.tpl`, `form.login.tpl` and `modals/form.login.tpl` got the
    passkey blocks — a site with its own copies adds them by hand
+ - **breaking:** `/logout` now accepts `POST` only (with `_token`). Any custom
+   template or header outside pbAuth using `<a href="/logout">` must switch to
+   a `POST` form with `<input type="hidden" name="_token" value="{csrf_token}">`
+ - untouched copies in `core/App/elements/auth/` and `core/App/lang/*/auth.php`
+   are automatically upgraded to `pbauth:` proxy stubs and `array_replace`
+   merge-loaders; edited files stay untouched and are logged as `WARN`
 
 ## [1.1.1-pl] - 2026-10-14
 
