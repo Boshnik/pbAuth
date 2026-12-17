@@ -140,6 +140,7 @@ return [
     'social_facebook' => 'Facebook',
     'social_telegram' => 'Telegram',
     'social_vkid' => 'VK ID',
+    'social_apple' => 'Apple',
     'social_state_error' => 'The sign-in did not complete. Please try again.',
     'social_failed' => 'The service did not confirm your identity. Please try again.',
     'social_taken' => 'That account is already linked to another user.',

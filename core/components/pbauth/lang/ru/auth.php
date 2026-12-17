@@ -140,6 +140,7 @@ return [
     'social_facebook' => 'Facebook',
     'social_telegram' => 'Telegram',
     'social_vkid' => 'VK ID',
+    'social_apple' => 'Apple',
     'social_state_error' => 'Вход не завершился. Попробуйте ещё раз.',
     'social_failed' => 'Служба не подтвердила вашу личность. Попробуйте ещё раз.',
     'social_taken' => 'Этот аккаунт уже привязан к другому пользователю.',

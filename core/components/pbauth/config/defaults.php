@@ -460,6 +460,9 @@ return [
             // VK ID (OAuth 2.1 + PKCE): достаточно client_id; почта по умолчанию
             // считается неподтверждённой (trust_email => false).
             'vkid' => ['client_id' => '', 'trust_email' => false],
+            // Sign in with Apple (OIDC + ES256 client_secret + RS256 JWKS).
+            // `private_key` — содержимое ключа `.p8` (PEM) либо путь к файлу `.p8`.
+            'apple' => ['client_id' => '', 'team_id' => '', 'key_id' => '', 'private_key' => ''],
         ],
         // Свои драйверы: 'ключ' => Класс::class
         'drivers' => [],

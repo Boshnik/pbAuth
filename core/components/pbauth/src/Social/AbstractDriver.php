@@ -26,6 +26,12 @@ abstract class AbstractDriver implements SocialDriver
         return false;
     }
 
+    /** Возвращает ли провайдер ответ кросс-доменным POST (`response_mode=form_post`). */
+    public function usesFormPost(): bool
+    {
+        return false;
+    }
+
     public function setPkceVerifier(string $verifier): void
     {
         $this->pkceVerifier = $verifier;

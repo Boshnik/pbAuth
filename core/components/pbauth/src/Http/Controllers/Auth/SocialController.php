@@ -87,6 +87,33 @@ class SocialController extends AuthController
         $driver = $this->driver($provider);
         $params = $request->all();
 
+        // Провайдеры с `response_mode=form_post` (Sign in with Apple) присылают
+        // ответ кросс-доменным POST. При стандартном для MODX cookie сессии
+        // `SameSite=Lax` браузер не отправляет PHPSESSID в кросс-доменном POST,
+        // и `$_SESSION[STATE]` оказывается пуст. Перекладываем payload на 60 сек.
+        // в кэш MODX и возвращаем 303 на top-level GET того же callback —
+        // браузер шлёт сессионную cookie, и проверка state идёт штатно.
+        if ($driver instanceof AbstractDriver && $driver->usesFormPost()) {
+            $handoff = (string)($params['handoff'] ?? '');
+            if ($handoff !== '' && strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) === 'GET') {
+                $restored = $this->takeFormPostHandoff($provider, $handoff);
+                if ($restored === null) {
+                    return $this->fail('auth.social_state_error');
+                }
+                $params = $restored;
+            } elseif (
+                strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST'
+                && empty($_SESSION[static::STATE])
+                && !empty($params['code'])
+                && !empty($params['state'])
+            ) {
+                $token = $this->storeFormPostHandoff($provider, $params);
+                if ($token !== null) {
+                    return redirect($this->callbackUrl($provider) . '?handoff=' . rawurlencode($token), 303);
+                }
+            }
+        }
+
         // Без метки, привязанной к сессии, чужой сайт мог бы подсунуть свой код
         // авторизации или свои подписанные данные Telegram и привязать свой
         // аккаунт к сессии нашего пользователя. У провайдеров с
@@ -572,6 +599,59 @@ class SocialController extends AuthController
     protected function callbackUrl(string $provider): string
     {
         return rtrim(MODX_SITE_URL, '/') . '/auth/' . $provider . '/callback';
+    }
+
+    /**
+     * Одноразовый перенос POST-полей form_post-провайдера (Apple) на top-level
+     * GET через кэш MODX, чтобы обойти потерю SameSite=Lax cookie сессии.
+     */
+    protected function storeFormPostHandoff(string $provider, array $params): ?string
+    {
+        $cache = $this->modx->getCacheManager();
+        if (!$cache) {
+            return null;
+        }
+
+        // Ограничиваем частоту создания временных handoff-записей с одного IP.
+        if ($this->throttled('pbauth_oauth_handoff:' . request()->ip(), 30, 300)) {
+            return null;
+        }
+
+        $payload = [];
+        foreach (['code' => 2048, 'state' => 256, 'id_token' => 8192, 'user' => 4096] as $field => $maxLen) {
+            $val = $params[$field] ?? null;
+            if (is_string($val) && $val !== '' && strlen($val) <= $maxLen) {
+                $payload[$field] = $val;
+            }
+        }
+
+        if (empty($payload['code']) || empty($payload['state'])) {
+            return null;
+        }
+
+        $token = bin2hex(random_bytes(32));
+        $key = 'pbauth/oauth_handoff/' . $provider . '/' . $token;
+        $cache->set($key, $payload, 60);
+
+        return $token;
+    }
+
+    protected function takeFormPostHandoff(string $provider, string $token): ?array
+    {
+        if (preg_match('/^[a-f0-9]{64}\z/', $token) !== 1) {
+            return null;
+        }
+
+        $cache = $this->modx->getCacheManager();
+        if (!$cache) {
+            return null;
+        }
+
+        $key = 'pbauth/oauth_handoff/' . $provider . '/' . $token;
+        $payload = $cache->get($key);
+        $cache->delete($key);
+
+        return is_array($payload) ? $payload : null;
     }
 
     protected function pendingRegistration(): ?array

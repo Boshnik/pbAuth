@@ -177,6 +177,8 @@ return [
         //     'telegram' => ['bot_name' => '', 'bot_token' => ''],
         //     // VK ID (OAuth 2.1 + PKCE): достаточно client_id.
         //     'vkid'     => ['client_id' => '', 'trust_email' => false],
+        //     // Sign in with Apple: client_id (Services ID), team_id, key_id и PEM (или путь к .p8).
+        //     'apple'    => ['client_id' => '', 'team_id' => '', 'key_id' => '', 'private_key' => ''],
         // ],
     ],
 
